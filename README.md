@@ -13,7 +13,8 @@ O nome é provisório. Este protótipo serve para apresentar a ideia: não tem s
 5. **Provador 3D**: criador de corpo com malha humana realista. Escolha entre corpo feminino e masculino, com quatro pontos de partida em cada (curvilíneo, suave, forte e esguia; atlético, médio, esguio e robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga), toque no corpo para posicionar e botão para salvar a imagem. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
 6. **Conversa livre (demonstração)**: para quem não quer fazer o quiz. A pessoa escreve do jeito dela ("gosto de coisas delicadas, com flores, nada colorido") e o protótipo reconhece palavras, inclusive negações, para sugerir estilo, composição e região. Depois ela pode ver no corpo 3D ou desbloquear o resultado completo, como no quiz. É um roteiro por palavras-chave, sem IA de conversa: a IA real fica para o MVP.
 7. **Estilos pelas fotos**: dentro da conversa, a pessoa envia fotos de tatuagens de que gosta. Primeiro sai uma leitura rápida (cores, preto preenchido, espessura do traço). Se ela quiser, uma IA de visão roda no próprio aparelho e diz quais estilos aparecem, comparando com o resultado do quiz quando houver. As fotos não saem do aparelho.
-8. **Briefing**: resumo com estilo, composição, região e imagem do provador, com botão para copiar o texto.
+8. **Resumo da consultora no ChatGPT**: a pessoa conversa com o GPT da consultora, que termina com um "RESUMO SHUDI" em PDF. No protótipo ela toca em "Enviar resumo (PDF)" (ou cola o texto no chat), e ele lê o PDF no próprio aparelho, mostra o que entendeu de cada campo e cruza com o quiz e as fotos para sugerir estilo, composição e região. Daí ela segue para o corpo 3D ou para o resultado completo. As instruções para colar no GPT estão em `INSTRUCOES-GPT.md`, e há um PDF de teste em `exemplos/`.
+9. **Briefing**: resumo com estilo, composição, região, tamanho, referências e imagem do provador, com botão para copiar o texto.
 
 Estilos incluídos: tradicional, neo-tradicional, fine line, blackwork, tribal, cybertribal, geométrico/pontilhismo, aquarela, ornamental e minimalista.
 
@@ -67,12 +68,16 @@ js/quiz.js          cálculo da pontuação e do resultado
 js/agente.js        consultora simulada (ponto de troca pela IA real)
 js/conversa.js      conversa livre por palavras-chave (ponto de troca pela IA real no MVP)
 js/fotos.js         leitura de estilos pelas fotos: leitura rápida e IA no navegador
+js/resumo-pdf.js    leitura do resumo da consultora no ChatGPT (PDF ou texto colado) e link do GPT
 js/artes.js         artes de exemplo desenhadas por código
 js/provador3d.js    cena 3D, mistura dos ajustes do corpo, roupa, cabelo e projeção da arte
 assets/corpo/       corpo base e ajustes já compactados (gerados pelo script abaixo)
 ferramentas/        gerar_corpo.py: gera assets/corpo a partir dos dados do MakeHuman
 js/app.js           navegação e ligação entre as telas
 vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar sem internet
+vendor/pdfjs/       biblioteca pdf.js (licença Apache 2.0), para ler o PDF no aparelho
+exemplos/           resumo-shudi-exemplo.pdf, para testar o envio do resumo
+INSTRUCOES-GPT.md   bloco para colar nas instruções do GPT da consultora
 ```
 
 ### Onde mexer
@@ -80,6 +85,7 @@ vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar
 - **Perguntas e pesos do quiz**: `js/dados.js`. Cada opção soma pontos em estilos (`e`), composições (`c`) e regiões (`r`); valores negativos penalizam. Não precisa mexer na lógica.
 - **Ligar uma IA de verdade na consultora**: `js/agente.js`, função `responder()`. A troca deve passar por um servidor seu, para a chave da API nunca ficar no navegador. O prompt de sistema e as ações que a consultora pode pedir (abrir no provador, gerar briefing) já estão descritos no arquivo.
 - **Palavras que a conversa reconhece**: `js/conversa.js`, lista `PISTAS`. Cada pista tem as palavras, o que a consultora diz ter entendido e os pontos por estilo, composição e região.
+- **Link do GPT da consultora e rótulos do resumo**: `js/resumo-pdf.js` (`LINK_CONSULTORA_GPT` e `CAMPOS`). Se mudar um rótulo no GPT, mude aqui também.
 - **Descrições de estilo usadas pela IA das fotos**: `js/fotos.js`, objeto `DESCRICOES` (em inglês, a língua do modelo).
 - **Pontos de partida, controles e regiões do provador**: `js/provador3d.js` (`CORPOS`, `AJUSTES` e `ALVOS`).
 - **Gerar o corpo de novo ou incluir mais ajustes**: baixe o repositório [MPFB2](https://github.com/makehumancommunity/mpfb2) e rode, com Python 3 e NumPy,
@@ -93,6 +99,8 @@ vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar
 ### Peso do carregamento
 
 O provador só baixa o 3D quando a pessoa abre a aba. O corpo e os ajustes somam cerca de 950 KB, além da biblioteca Three.js (cerca de 420 KB compactada pelo servidor). No celular, isso leva poucos segundos em 4G.
+
+A leitura do PDF usa o pdf.js (cerca de 1,6 MB, menos com a compactação do servidor), baixado só quando a pessoa envia um PDF.
 
 A IA das fotos (modelo MobileCLIP, da Apple, pela biblioteca Transformers.js) só é baixada quando a pessoa toca em "Sim, analisar com IA": a biblioteca vem do jsDelivr e o modelo do Hugging Face, cerca de 50 MB na primeira vez, guardados no cache do navegador depois. Se não carregar, a conversa segue com a leitura rápida. Ela não foi treinada com tatuagens; compara cada foto com descrições de cada estilo, então acerta os estilos bem marcados e confunde os parecidos.
 
@@ -108,4 +116,5 @@ A IA das fotos (modelo MobileCLIP, da Apple, pela biblioteca Transformers.js) s�
 - As artes, a interface, as roupas e o cabelo pintados no corpo são originais e feitos para este protótipo; nenhum modelo, arte, ícone ou interface de jogo ou app existente foi copiado.
 - O corpo humano base e os ajustes de forma vêm do [MakeHuman](http://www.makehumancommunity.org) / [MPFB2](https://github.com/makehumancommunity/mpfb2), cujos dados são de domínio público (licença CC0 1.0). Agradecemos à comunidade MakeHuman.
 - [Three.js](https://threejs.org) é distribuído sob a licença MIT (veja `vendor/three/LICENSE`).
+- [pdf.js](https://mozilla.github.io/pdf.js/), da Mozilla, é distribuído sob a licença Apache 2.0 (veja `vendor/pdfjs/LICENSE`).
 - [Transformers.js](https://github.com/huggingface/transformers.js) (licença Apache 2.0) é carregado do jsDelivr, numa versão fixa, só quando a pessoa pede a IA das fotos. O modelo MobileCLIP é da Apple, na conversão publicada pelo autor do Transformers.js no Hugging Face, e é baixado direto de lá; ele não faz parte deste repositório.

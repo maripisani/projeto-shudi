@@ -3,7 +3,8 @@ import { ESTILOS, COMPOSICOES, REGIOES, PERGUNTAS } from './dados.js';
 import { resultado, precisaDesempate } from './quiz.js';
 import { urlDaArte } from './artes.js';
 import { boasVindas, responder, gerarBriefing } from './agente.js';
-import { novaConversa, abertura, conversar } from './conversa.js';
+import { novaConversa, abertura, conversar, somarPistas, sugestao, NA } from './conversa.js';
+import { textoDoPdf, pistasDoResumo, pareceResumo, LINK_CONSULTORA_GPT } from './resumo-pdf.js';
 import { leituraRapida, carregarIA, leituraIA, iaPronta, resumo as resumoFotos } from './fotos.js';
 
 const $ = (s) => document.querySelector(s);
@@ -15,6 +16,8 @@ const app = {
   desempate: null,
   emDesempate: null,
   perfil: salvo.perfil || null,
+  // o resultado do quiz fica guardado à parte para cruzar com a conversa, as fotos e o PDF
+  quiz: salvo.quiz || (salvo.perfil && !salvo.perfil.origem ? salvo.perfil : null),
   nome: salvo.nome || '',
   desbloqueado: !!salvo.perfil,
   provador: null,
@@ -22,7 +25,7 @@ const app = {
 };
 
 function guardar() {
-  localStorage.setItem('prototipo-tattoo', JSON.stringify({ perfil: app.perfil, nome: app.nome }));
+  localStorage.setItem('prototipo-tattoo', JSON.stringify({ perfil: app.perfil, quiz: app.quiz, nome: app.nome }));
 }
 
 // ---------- navegação ----------
@@ -128,6 +131,7 @@ $('#voltar').onclick = () => {
 
 function concluirQuiz() {
   app.perfil = resultado(app.respostas, app.desempate);
+  app.quiz = app.perfil;
   app.desbloqueado = false;
   app.chatIniciado = false;
   $('#mensagens').innerHTML = '';
@@ -241,7 +245,7 @@ $('#form-chat').addEventListener('submit', (e) => {
 });
 
 // ---------- conversa livre e fotos (demonstração, sem quiz) ----------
-const conv = { est: novaConversa(), iniciada: false, fotos: [], contrib: {} };
+const conv = { est: novaConversa(), iniciada: false, fotos: [], contrib: {}, quizContrib: {}, resumos: 0 };
 const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 function msgConv(quem, texto, extraHtml = '') {
@@ -262,6 +266,8 @@ function chipsConv(lista = []) {
     b.onclick = () => enviarConv(s);
     box.appendChild(b);
   });
+  // os chips encolhem a área das mensagens: volta para a última
+  $('#conv-mensagens').scrollTop = 1e6;
 }
 
 function iniciarConversa() {
@@ -276,6 +282,8 @@ function recomecarConversa() {
   conv.est = novaConversa();
   conv.fotos = [];
   conv.contrib = {};
+  conv.quizContrib = {};
+  conv.resumos = 0;
   conv.iniciada = false;
   $('#conv-mensagens').innerHTML = '';
   iniciarConversa();
@@ -297,10 +305,17 @@ function usarPerfilDaConversa(p) {
 
 function enviarConv(texto) {
   if (!texto.trim()) return;
-  if (texto === 'Mandar mais fotos') return $('#conv-fotos').click();
+  if (texto === 'Mandar mais fotos' || texto === 'Mandar fotos também') return $('#conv-fotos').click();
+  if (texto === 'Enviar resumo em PDF') return $('#conv-pdf').click();
+  if (pareceResumo(texto)) {
+    msgConv('pessoa', 'Resumo colado da consultora no ChatGPT');
+    chipsConv([]);
+    return setTimeout(() => aplicarResumo(texto, 'o resumo que você colou'), 350);
+  }
   msgConv('pessoa', texto);
   chipsConv([]);
   if (texto === 'Sim, analisar com IA') return setTimeout(analisarComIA, 300);
+
   if (texto === 'Agora não') {
     setTimeout(() => {
       msgConv('agente', 'Tudo bem, fico com a leitura rápida. Se quiser, me conta mais com palavras ou manda outras fotos.');
@@ -360,8 +375,8 @@ function somarFotosNaConversa() {
 }
 
 function comparaQuiz(chave) {
-  const p = app.perfil;
-  if (!p || p.origem === 'conversa') return '';
+  const p = app.quiz;
+  if (!p) return '';
   return p.principal === chave
     ? ` Bate com o seu quiz, que também deu ${ESTILOS[chave].curto}.`
     : ` No seu quiz deu ${ESTILOS[p.principal].curto}, então vale conversar com o tatuador sobre os dois.`;
@@ -435,6 +450,107 @@ async function analisarComIA() {
   chipsConv(['Qual estilo combina comigo?', 'Mandar mais fotos']);
 }
 
+// ---------- resumo da consultora no ChatGPT (PDF ou texto colado) ----------
+const NOME_CAMPO_CURTO = { gosta: 'Gosta', naogosta: 'Não gosta', temas: 'Temas', cor: 'Cor', traco: 'Traço', composicao: 'Composição', local: 'Local', tamanho: 'Tamanho', referencias: 'Referências' };
+
+// O quiz entra na conta com o peso da afinidade de cada estilo (até 4 pontos), uma vez só.
+function somarQuizNaConversa() {
+  const est = conv.est;
+  for (const [k, v] of Object.entries(conv.quizContrib)) est.e[k] -= v;
+  conv.quizContrib = {};
+  const q = app.quiz;
+  if (!q || !q.afinidade) return false;
+  for (const [k, v] of Object.entries(q.afinidade)) {
+    conv.quizContrib[k] = (v / 100) * 4;
+    est.e[k] += conv.quizContrib[k];
+  }
+  if (!est.entendi.some((x) => x.startsWith('seu quiz'))) est.entendi.push(`seu quiz, que deu ${ESTILOS[q.principal].curto}`);
+  return true;
+}
+
+// Cada resumo novo substitui o anterior: a conta recomeça com o resumo, as fotos e o quiz.
+function aplicarResumo(texto, origem) {
+  const r = pistasDoResumo(texto);
+  const achouAlgo = r.itens.some((it) => it.achadas.length);
+  if (!achouAlgo) {
+    msgConv('agente', 'Não achei o resumo de estilo nesse arquivo. Peça à consultora no ChatGPT o "RESUMO SHUDI" e mande de novo, em PDF ou colando o texto aqui.');
+    chipsConv(['Enviar resumo em PDF']);
+    return;
+  }
+  conv.est = novaConversa();
+  conv.contrib = {};
+  conv.quizContrib = {};
+  if (conv.fotos.length) somarFotosNaConversa();
+  const est = conv.est;
+  const linhas = [];
+  for (const { campo, achadas } of r.itens) {
+    const novas = somarPistas(est, achadas, { peso: 1.5, inverter: !!campo.inverter });
+    if (campo.chave === 'tamanho') est.tamanho = campo.valor;
+    if (campo.chave === 'referencias') est.referencias = campo.valor;
+    if (campo.chave !== 'texto') linhas.push(`<li><strong>${esc(NOME_CAMPO_CURTO[campo.chave] || campo.nome)}:</strong> ${esc(campo.valor)}</li>`);
+  }
+  conv.resumos += 1;
+  est.entendi = est.entendi.filter((x) => !x.startsWith('o resumo do ChatGPT'));
+  const temQuiz = somarQuizNaConversa();
+  const fontes = [];
+  if (conv.fotos.length) fontes.push(conv.fotos.length > 1 ? `as suas ${conv.fotos.length} fotos` : 'a sua foto');
+  if (temQuiz) fontes.push('o seu quiz');
+  const lista = fontes.length > 1 ? fontes.slice(0, -1).join(', ') + ' e ' + fontes[fontes.length - 1] : fontes[0] || '';
+
+  const p = sugestao(est).perfil;
+  const top = [p.principal, ...p.secundarios].map((k) => ({ nome: ESTILOS[k].curto, pct: p.afinidade[k] }));
+  const aviso = r.formatoCombinado ? '' : ' Não achei o resumo no formato combinado, então li o texto inteiro; confira se faz sentido.';
+  msgConv(
+    'agente',
+    `Li ${origem}${lista ? ' e cruzei com ' + lista : ''}.${aviso} O estilo que mais combina é **${ESTILOS[p.principal].nome}**. Para a composição, **${COMPOSICOES[p.composicao].nome.toLowerCase()}**, ${NA[p.regiao]} **${REGIOES[p.regiao].nome.toLowerCase()}**.${comparaQuiz(p.principal)}`,
+    (linhas.length ? `<ul class="resumo-lido">${linhas.join('')}</ul>` : '') + barrasHtml(top),
+  );
+  chipsConv(['Ver no corpo 3D', 'Ver meu resultado completo', 'Por que esse estilo?', 'Mandar fotos também']);
+}
+
+async function receberPdf(arquivo) {
+  if (!arquivo) return;
+  ir('conversa');
+  iniciarConversa();
+  chipsConv([]);
+  msgConv('pessoa', `📄 ${arquivo.name}`);
+  const aviso = msgConv('agente', 'Lendo o seu resumo…');
+  let texto;
+  try {
+    texto = await textoDoPdf(arquivo);
+  } catch (err) {
+    console.error(err);
+    aviso.innerHTML = negrito('Não consegui abrir esse PDF. Tente baixar de novo o resumo no ChatGPT, ou copie o texto do resumo e cole aqui no chat.');
+    chipsConv(['Enviar resumo em PDF']);
+    return;
+  }
+  aviso.remove();
+  if (!texto.trim()) {
+    msgConv('agente', 'Esse PDF não tem texto que eu consiga ler (parece ser uma imagem). Copie o texto do resumo e cole aqui no chat.');
+    return;
+  }
+  aplicarResumo(texto, 'o seu resumo');
+}
+
+$('#conv-pdf').addEventListener('change', (e) => {
+  receberPdf(e.target.files[0]);
+  e.target.value = '';
+});
+document.querySelectorAll('[data-pdf]').forEach((b) =>
+  b.addEventListener('click', () => {
+    ir('conversa');
+    $('#conv-pdf').click();
+  }),
+);
+const linkGpt = $('#link-gpt');
+if (LINK_CONSULTORA_GPT) linkGpt.href = LINK_CONSULTORA_GPT;
+else
+  linkGpt.addEventListener('click', (e) => {
+    e.preventDefault();
+    iniciarConversa();
+    msgConv('agente', 'O link da consultora no ChatGPT chega em breve. Enquanto isso, dá para conversar comigo aqui ou mandar fotos.');
+  });
+
 // ---------- briefing ----------
 const NOME_DA_PARTE = {
   antebracoD: 'Antebraço direito', antebracoE: 'Antebraço esquerdo', bracoD: 'Braço direito', bracoE: 'Braço esquerdo',
@@ -465,6 +581,7 @@ function textoBriefing(b) {
     `Composição: ${b.composicao}`,
     `Região: ${b.regiao}`,
     `Tamanho: ${b.tamanho}`,
+    ...(b.referencias ? [`Referências: ${b.referencias}`] : []),
     `Observações: ${b.observacoes}`,
   ].join('\n');
 }
@@ -478,9 +595,10 @@ function abrirBriefing() {
     ['Composição', b.composicao],
     ['Região', b.regiao],
     ['Tamanho', b.tamanho],
+    ...(b.referencias ? [['Referências', b.referencias]] : []),
     ['Observações', b.observacoes],
   ]
-    .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+    .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`)
     .join('');
   const img = $('#briefing-img');
   const vista = $('#provador').classList.contains('ativa') && app.provador ? app.provador.capturarImagem() : app.ultimaImagem;

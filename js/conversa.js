@@ -31,7 +31,7 @@ const PISTAS = [
   { p: ['ponto', 'pontilh', 'dotwork', 'padro', 'padrao'], tema: 'traco', diz: 'pontos e padrões', adj: 'de pontos e padrões', e: { geometrico: 4, ornamental: 2 } },
   { p: ['preenchid', 'solido', 'bloco', 'tudo preto', 'contraste'], tema: 'traco', diz: 'áreas preenchidas e contraste', adj: 'de alto contraste', e: { blackwork: 4, tribal: 1 } },
   // estética e referências
-  { p: ['old school', 'tradicional', 'classic', 'retro', 'flash', 'marinheir', 'pin up', 'ancora', 'andorinha'], tema: 'visual', diz: 'pegada clássica old school', e: { tradicional: 5, neotradicional: 1 } },
+  { senao: ['neo tradicional', 'neotradicional'], p: ['old school', 'tradicional', 'classic', 'retro', 'flash', 'marinheir', 'pin up', 'ancora', 'andorinha'], tema: 'visual', diz: 'pegada clássica old school', e: { tradicional: 5, neotradicional: 1 } },
   { p: ['neo trad', 'neotrad', 'neo tradicional'], tema: 'visual', diz: 'neo-tradicional', e: { neotradicional: 6 } },
   { p: ['tribal', 'maori', 'polines', 'indigena', 'grafismo', 'ancestral'], tema: 'visual', diz: 'grafismo tribal', e: { tribal: 5, cybertribal: 2, blackwork: 1 } },
   { p: ['cyber', 'neotribal', 'neo tribal', 'futur', 'digital', 'afiad', 'pontiagud', 'espinh', 'y2k', 'sigil', 'cromad', 'tecnolog'], tema: 'visual', diz: 'visual afiado e futurista', e: { cybertribal: 5, tribal: 1, blackwork: 1 } },
@@ -69,7 +69,7 @@ const PERGUNTAS = {
   composicao: 'Você pensa numa peça só, em várias que vão se somando ou em fechar uma área grande, como o braço?',
   regiao: 'Já tem ideia de onde no corpo? Antebraço, braço, ombro, costas, peito, coxa ou perna.',
 };
-const NA = { antebraco: 'no', braco: 'no', ombro: 'no', costas: 'nas', peito: 'no', coxa: 'na', panturrilha: 'na' };
+export const NA = { antebraco: 'no', braco: 'no', ombro: 'no', costas: 'nas', peito: 'no', coxa: 'na', panturrilha: 'na' };
 const ORDEM = ['visual', 'cor', 'traco', 'composicao', 'regiao'];
 
 export function novaConversa() {
@@ -128,7 +128,7 @@ export function perfilDaConversa(est) {
   const max = Math.max(...estilos.map(([, v]) => v), 1);
   const afinidade = Object.fromEntries(estilos.map(([k, v]) => [k, Math.max(0, Math.round((v / max) * 100))]));
   const perfil = `${ESTILOS[principal].curto} ${est.adj}`.trim();
-  return { principal, secundarios, composicao, regiao, perfil, afinidade, origem: 'conversa', elementos: [...est.elementos] };
+  return { principal, secundarios, composicao, regiao, perfil, afinidade, origem: 'conversa', elementos: [...est.elementos], tamanho: est.tamanho || '', referencias: est.referencias || '' };
 }
 
 function lista(itens) {
@@ -136,7 +136,30 @@ function lista(itens) {
   return itens.slice(0, -1).join(', ') + ' e ' + itens[itens.length - 1];
 }
 
-function sugestao(est) {
+// Soma as pistas achadas no estado e devolve as frases do que foi entendido.
+// peso multiplica os pontos (o resumo do ChatGPT vale um pouco mais que uma frase solta);
+// inverter trata tudo como "não gosto" (campo de estilos que a pessoa não quer).
+export function somarPistas(est, achadas, { peso = 1, inverter = false } = {}) {
+  const novas = [];
+  for (const { pista, negada: n } of achadas) {
+    const negada = inverter ? !n : n;
+    const f = (negada ? -0.7 : 1) * peso;
+    somar(est.e, pista.e, f);
+    if (!negada) {
+      somar(est.c, pista.c, peso);
+      somar(est.r, pista.r, peso);
+      if (pista.adj) est.adj = pista.adj;
+      if (pista.elemento) est.elementos.add(pista.elemento);
+    }
+    est.temas.add(pista.tema);
+    const frase = (negada ? 'sem ' : '') + pista.diz;
+    if (!est.entendi.includes(frase)) est.entendi.push(frase);
+    novas.push(frase);
+  }
+  return novas;
+}
+
+export function sugestao(est) {
   const p = perfilDaConversa(est);
   const e = ESTILOS[p.principal];
   const sec = p.secundarios.map((s) => ESTILOS[s].curto).join(' e ');
@@ -171,22 +194,7 @@ export function conversar(mensagem, est) {
   }
 
   est.mensagens += 1;
-  const achadas = lerPistas(mensagem);
-  const novas = [];
-  for (const { pista, negada } of achadas) {
-    const f = negada ? -0.7 : 1;
-    somar(est.e, pista.e, f);
-    if (!negada) {
-      somar(est.c, pista.c);
-      somar(est.r, pista.r);
-      if (pista.adj) est.adj = pista.adj;
-      if (pista.elemento) est.elementos.add(pista.elemento);
-    }
-    est.temas.add(pista.tema);
-    const frase = (negada ? 'sem ' : '') + pista.diz;
-    if (!est.entendi.includes(frase)) est.entendi.push(frase);
-    novas.push(frase);
-  }
+  const novas = somarPistas(est, lerPistas(mensagem));
 
   const pediuResposta = temAlgum('qual estilo', 'qual e o meu', 'me fala', 'me diz', 'sugere', 'sugestao', 'recomenda', 'resultado');
   const informativo = est.entendi.length >= 4 && est.temas.size >= 3;

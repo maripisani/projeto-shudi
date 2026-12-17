@@ -185,3 +185,19 @@ dd { margin: 0; }
 .msg .por-foto { display: flex; gap: 0.5rem; align-items: center; font-size: 0.8rem; color: var(--texto-2); margin-top: 0.3rem; }
 .msg .por-foto img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; }
 @media (max-width: 860px) { .so-tela-grande { display: none; } }
+
+/* resumo da consultora no ChatGPT */
+.faixa-gpt { display: flex; gap: 0.6rem 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0.8rem 0 0; padding: 0.7rem 0.8rem; background: var(--fundo); border: 1px dashed var(--linha); border-radius: 12px; font-size: 0.9rem; color: var(--texto-2); }
+.faixa-gpt span { flex: 1 1 16rem; }
+.faixa-acoes { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.faixa-acoes .botao { padding: 0.5rem 0.9rem; font-size: 0.9rem; text-decoration: none; color: inherit; display: inline-block; }
+.faixa-acoes .botao.primario { color: #fff; cursor: pointer; }
+.resumo-lido { margin: 0.5rem 0 0; padding-left: 1.1rem; font-size: 0.88rem; display: grid; gap: 0.15rem; }
+.chat > :not(.mensagens) { flex-shrink: 0; }
+.mensagens { min-height: 9rem; }
+@media (max-width: 600px) {
+  .faixa-gpt { padding: 0.5rem 0.6rem; font-size: 0.82rem; }
+  .faixa-gpt span { flex-basis: 100%; }
+  .faixa-acoes { width: 100%; flex-wrap: nowrap; }
+  .faixa-acoes .botao { flex: 1; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0.45rem 0.4rem; font-size: 0.82rem; }
+}

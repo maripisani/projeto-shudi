@@ -40,6 +40,7 @@
           <div class="acoes">
             <button class="botao primario grande" data-ir="quiz">Começar o quiz</button>
             <button class="botao" data-ir="conversa">Prefiro conversar ou mandar fotos</button>
+            <button class="botao" data-pdf>Já conversei com a consultora no ChatGPT</button>
             <button class="botao" data-ir="provador">Ir direto ao provador 3D</button>
           </div>
           <div class="vitrine" id="vitrine"></div>
@@ -135,6 +136,16 @@
               <small><span class="selo-demo">Demonstração</span> respostas roteirizadas por palavras-chave, sem IA de conversa</small>
             </div>
           </div>
+          <div class="faixa-gpt">
+            <span>Conversou com a consultora no ChatGPT? Mande o resumo em PDF.</span>
+            <div class="faixa-acoes">
+              <a class="botao" id="link-gpt" href="#" target="_blank" rel="noopener">Conversar no ChatGPT</a>
+              <label class="botao primario">
+                <input type="file" id="conv-pdf" accept="application/pdf,.pdf" hidden />
+                Enviar resumo (PDF)
+              </label>
+            </div>
+          </div>
           <div class="mensagens" id="conv-mensagens" aria-live="polite"></div>
           <div class="sugestoes" id="conv-sugestoes"></div>
           <form class="entrada" id="form-conv">
@@ -145,7 +156,7 @@
             <input id="texto-conv" placeholder="Conte o que você imagina…" autocomplete="off" />
             <button class="botao primario" type="submit">Enviar</button>
           </form>
-          <p class="nota">Fotos de tatuagens que você curte ajudam a achar o estilo. Elas são analisadas aqui no seu aparelho e não são enviadas a nenhum servidor.</p>
+          <p class="nota">Fotos de tatuagens que você curte ajudam a achar o estilo. Fotos e PDF são lidos aqui no seu aparelho e não são enviados a nenhum servidor.</p>
         </div>
       </section>
 

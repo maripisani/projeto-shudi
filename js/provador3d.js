@@ -1,68 +1,341 @@
-// Provador 3D: corpo-manequim original feito de formas simples + arte projetada na pele (decal).
+// Provador 3D: corpo humano ajustável (base MakeHuman / MPFB2, CC0) + tatuagem na pele.
+// Os ajustes (traços, peso, músculo, altura e detalhes) misturam "morfos" pré-calculados
+// em ferramentas/gerar_corpo.py. A tatuagem entra como decal (peça única, patchwork)
+// ou direto no material da pele (manga e meia manga).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { desenharArte } from './artes.js';
 
-export const TONS_DE_PELE = ['#f6dcc6', '#eac3a0', '#d9a57c', '#c28a5e', '#a06a44', '#7d4e31', '#5c3722', '#3d2416'];
+export const TONS_DE_PELE = [
+  '#f6e0d2', '#efcfb6', '#e6bd9b', '#d8a780', '#c99067', '#b77b51',
+  '#a06843', '#875536', '#6e442a', '#583520', '#432818', '#2f1c11',
+];
+export const CORES_DE_ROUPA = ['#1d1b22', '#f1ede6', '#3b4f7a', '#7a2e3b', '#4f6b4a', '#c9a27a'];
+export const CORES_DE_CABELO = ['#1b1512', '#3b2618', '#6b4428', '#a8784a', '#d9c08f', '#8c8c8c'];
 
-// Corpos base: proporções originais e simples.
+// Pontos de partida (todos ajustáveis depois). Traços: 0 = femininos, 1 = masculinos.
 export const CORPOS = {
-  esguio: { nome: 'Esguio', ombro: 0.19, quadril: 0.145, cintura: 0.12, profundidade: 0.62, membro: 0.9 },
-  curvilineo: { nome: 'Curvilíneo', ombro: 0.18, quadril: 0.172, cintura: 0.115, profundidade: 0.68, membro: 1.05 },
-  atletico: { nome: 'Atlético', ombro: 0.245, quadril: 0.16, cintura: 0.15, profundidade: 0.66, membro: 1.18 },
+  curvilineo: { nome: 'Curvilíneo', genero: 0.05, peso: 0.6, musculo: 0.45, altura: -0.15, ombros: -0.1, cintura: -0.35, quadril: 0.55, barriga: 0, busto: 0.45 },
+  suave: { nome: 'Suave', genero: 0.15, peso: 0.45, musculo: 0.35, altura: -0.3, ombros: -0.2, cintura: 0, quadril: 0.15, barriga: 0.1, busto: 0.15 },
+  forte: { nome: 'Forte', genero: 0.1, peso: 0.55, musculo: 0.85, altura: 0.1, ombros: 0.25, cintura: -0.1, quadril: 0.2, barriga: -0.3, busto: 0.2 },
+  esguio: { nome: 'Esguio', genero: 0.55, peso: 0.22, musculo: 0.45, altura: 0.35, ombros: 0, cintura: -0.2, quadril: -0.2, barriga: -0.3, busto: 0 },
+  atletico: { nome: 'Atlético', genero: 0.9, peso: 0.5, musculo: 0.9, altura: 0.3, ombros: 0.45, cintura: -0.25, quadril: -0.1, barriga: -0.4, busto: 0 },
+  robusto: { nome: 'Robusto', genero: 0.95, peso: 0.85, musculo: 0.6, altura: 0.05, ombros: 0.3, cintura: 0.3, quadril: 0.2, barriga: 0.45, busto: 0 },
+};
+// [chave, rótulo, texto da ponta esquerda, texto da ponta direita, mínimo, máximo]
+export const AJUSTES = {
+  principais: [
+    ['genero', 'Traços', 'Femininos', 'Masculinos', 0, 1],
+    ['altura', 'Altura', 'Baixa', 'Alta', -1, 1],
+    ['peso', 'Peso', 'Magro', 'Cheio', 0, 1],
+    ['musculo', 'Musculatura', 'Pouca', 'Muita', 0, 1],
+  ],
+  detalhes: [
+    ['ombros', 'Ombros', 'Estreitos', 'Largos', -1, 1],
+    ['busto', 'Busto', 'Menor', 'Maior', -1, 1],
+    ['cintura', 'Cintura', 'Fina', 'Larga', -1, 1],
+    ['quadril', 'Quadril', 'Estreito', 'Largo', -1, 1],
+    ['barriga', 'Barriga', 'Chapada', 'Saliente', -1, 1],
+  ],
 };
 
-// Para cada região: qual parte do corpo recebe a arte e de que lado o projetor "olha".
+// Para cada região: entre quais juntas fica, de onde olhar e o tamanho base da arte (m).
+// Neste corpo o lado direito da pessoa fica em -x e a frente aponta para +z.
 const ALVOS = {
-  antebraco: { parte: 'antebracoD', dir: [0, 0, 1], camera: 'frente' },
-  braco: { parte: 'bracoD', dir: [0, 0, 1], camera: 'frente' },
-  ombro: { parte: 'bracoD', dir: [1, 0.2, 0], camera: 'lado', ajusteY: 0.09 },
-  costas: { parte: 'tronco', dir: [0, 0, -1], camera: 'costas', ajusteY: 0.12 },
-  peito: { parte: 'tronco', dir: [0, 0, 1], camera: 'frente', ajusteY: 0.14 },
-  coxa: { parte: 'coxaD', dir: [0, 0, 1], camera: 'frente' },
-  panturrilha: { parte: 'canelaD', dir: [0, 0, -1], camera: 'costas' },
+  antebraco: { a: 'joint-r-elbow', b: 'joint-r-hand', t: 0.45, dir: [0, 0, 1], base: 0.13 },
+  braco: { a: 'joint-r-shoulder', b: 'joint-r-elbow', t: 0.6, dir: [-1, 0, 0.55], base: 0.13 },
+  ombro: { a: 'joint-r-shoulder', b: 'joint-r-elbow', t: 0.05, dir: [-1, 0.75, 0.15], base: 0.13 },
+  costas: { a: 'joint-pelvis', b: 'joint-neck', t: 0.68, dir: [0, 0, -1], base: 0.24 },
+  peito: { a: 'joint-pelvis', b: 'joint-neck', t: 0.8, dx: -0.085, dir: [0, 0, 1], base: 0.15 },
+  coxa: { a: 'joint-r-upper-leg', b: 'joint-r-knee', t: 0.42, dir: [-0.35, 0, 1], base: 0.16 },
+  panturrilha: { a: 'joint-r-knee', b: 'joint-r-ankle', t: 0.32, dir: [0, 0, -1], base: 0.12 },
 };
+const SEGMENTOS = [
+  ['bracoD', 'joint-r-shoulder', 'joint-r-elbow'], ['antebracoD', 'joint-r-elbow', 'joint-r-hand'],
+  ['bracoE', 'joint-l-shoulder', 'joint-l-elbow'], ['antebracoE', 'joint-l-elbow', 'joint-l-hand'],
+  ['coxaD', 'joint-r-upper-leg', 'joint-r-knee'], ['canelaD', 'joint-r-knee', 'joint-r-ankle'],
+  ['coxaE', 'joint-l-upper-leg', 'joint-l-knee'], ['canelaE', 'joint-l-knee', 'joint-l-ankle'],
+  ['tronco', 'joint-pelvis', 'joint-neck'], ['cabeca', 'joint-neck', 'joint-head'],
+];
 
-export function criarProvador(container) {
+async function baixar(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Falha ao baixar ' + url);
+  let buf = new Uint8Array(await r.arrayBuffer());
+  // arquivos .gz: descompacta aqui, a não ser que o servidor já tenha feito isso
+  if (buf[0] === 0x1f && buf[1] === 0x8b) {
+    const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+    buf = new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  return buf.buffer;
+}
+
+function lerArray(buf, info) {
+  const Tipo = { float32: Float32Array, uint16: Uint16Array, uint8: Uint8Array }[info.dtype];
+  return new Tipo(buf, info.offset, info.bytes / Tipo.BYTES_PER_ELEMENT);
+}
+
+// Pele: material físico com roupa (short e top) e manga de tatuagem no próprio shader.
+function criarPele() {
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: TONS_DE_PELE[3],
+    roughness: 0.58,
+    metalness: 0,
+    sheen: 0.35,
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color('#ff8f73'),
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.5,
+    specularIntensity: 0.45,
+  });
+  const u = {
+    corRoupa: { value: new THREE.Color(CORES_DE_ROUPA[0]) },
+    corCabelo: { value: new THREE.Color(CORES_DE_CABELO[0]) },
+    mostrarTop: { value: 1 },
+    mostrarCabelo: { value: 1 },
+    topCostas: { value: 1 },
+    faixaShort: { value: new THREE.Vector2(0.7, 0.95) },
+    faixaTop: { value: new THREE.Vector2(1.07, 1.27) },
+    mangaAtiva: { value: 0 },
+    mangaInicio: { value: 0 },
+    mangaFim: { value: 0 },
+    mangaArte: { value: null },
+    mangaRepeticao: { value: new THREE.Vector2(3, 6) },
+    mangaGiro: { value: 0 },
+  };
+  mat.userData.u = u;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>
+        attribute vec4 manga; attribute vec2 roupa; attribute float cabeloCampo;
+        varying vec4 vManga; varying vec2 vRoupa; varying vec3 vPosCorpo; varying float vCabelo;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vManga = manga; vRoupa = roupa; vPosCorpo = position; vCabelo = cabeloCampo;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec4 vManga; varying vec2 vRoupa; varying vec3 vPosCorpo; varying float vCabelo;
+        uniform vec3 corRoupa, corCabelo; uniform float mostrarTop, mostrarCabelo, topCostas;
+        uniform vec2 faixaShort, faixaTop;
+        float faixa(float y, vec2 f) { return smoothstep(f.x - 0.002, f.x + 0.002, y) * (1.0 - smoothstep(f.y - 0.002, f.y + 0.002, y)); }
+        uniform float mangaAtiva, mangaInicio, mangaFim, mangaGiro;
+        uniform sampler2D mangaArte; uniform vec2 mangaRepeticao;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float y = vPosCorpo.y;
+        // top de costas abertas quando a tatuagem vai nas costas
+        float topAqui = mostrarTop * mix(smoothstep(-0.004, 0.0, vPosCorpo.z), 1.0, topCostas);
+        float tecido = max(smoothstep(0.5, 0.9, vRoupa.x) * faixa(y, faixaShort), smoothstep(0.5, 0.9, vRoupa.y) * faixa(y, faixaTop) * topAqui);
+        // costura: linha um pouco mais escura perto das bordas da roupa
+        float interno = max(smoothstep(0.5, 0.9, vRoupa.x) * faixa(y, faixaShort + vec2(0.008, -0.008)), smoothstep(0.5, 0.9, vRoupa.y) * faixa(y, faixaTop + vec2(0.008, -0.008)) * topAqui);
+        float borda = clamp(tecido - interno, 0.0, 1.0);
+        float cab = smoothstep(-0.012, 0.01, vCabelo) * mostrarCabelo;
+        if (mangaAtiva > 0.5) {
+          float noBraco = smoothstep(0.55, 0.9, vManga.x);
+          float s = vManga.y;
+          float faixa = smoothstep(mangaInicio, mangaInicio + 0.02, s) * (1.0 - smoothstep(mangaFim - 0.02, mangaFim, s));
+          float ang = atan(vManga.w, vManga.z) + mangaGiro;
+          vec2 uvM = vec2(ang / 6.2831853 * mangaRepeticao.x, s * mangaRepeticao.y);
+          vec4 tinta = texture2D(mangaArte, uvM);
+          float a = tinta.a * noBraco * faixa * 0.93;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * tinta.rgb * 1.05, a);
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, corRoupa * (1.0 - 0.25 * clamp(borda, 0.0, 1.0)), tecido);
+        float fios = 0.82 + 0.18 * sin(vPosCorpo.x * 1400.0 + vPosCorpo.z * 900.0 + sin(vPosCorpo.y * 300.0) * 2.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, corCabelo * fios, cab);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, 0.92, tecido);
+        roughnessFactor = mix(roughnessFactor, 0.68, cab);`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        #ifdef USE_SHEEN
+        material.sheenColor *= (1.0 - tecido) * (1.0 - cab);
+        #endif
+        #ifdef USE_CLEARCOAT
+        material.clearcoat *= (1.0 - tecido) * (1.0 - cab);
+        #endif`);
+  };
+  mat.customProgramCacheKey = () => 'pele-tattoo-v2';
+  return mat;
+}
+
+// Quais vértices podem receber roupa (tronco e coxas, nunca braços) e o "campo" do cabelo
+// (positivo no couro cabeludo). Calculado uma vez sobre o corpo base.
+function mascaras(base, meta, roupaOriginal) {
+  const N = meta.vertices;
+  const fimCorpo = meta.grupos.body[0] + meta.grupos.body[1];
+  const j = (n) => { const i = meta.juntas[n]; return [base[i * 3], base[i * 3 + 1], base[i * 3 + 2]]; };
+  const segs = SEGMENTOS.map(([nome, a, b]) => [nome, j(a), j(b)]);
+  const noCorpo = new Uint8Array(N);
+  // vértices usados pelo corpo (olhos e guias ficam de fora)
+  const ind = meta._indices;
+  for (let i = 0; i < fimCorpo; i++) noCorpo[ind[i]] = 1;
+  const roupa = new Uint8Array(N * 2);
+  const campo = new Float32Array(N).fill(-1);
+  const cab = j('joint-head');
+  const centro = [cab[0], cab[1] + 0.045, cab[2] + 0.012];
+  for (let v = 0; v < N; v++) {
+    if (!noCorpo[v]) continue;
+    const p = [base[v * 3], base[v * 3 + 1], base[v * 3 + 2]];
+    let melhor = '', dm = Infinity;
+    for (const [nome, A, B] of segs) {
+      const ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]];
+      const ap = [p[0] - A[0], p[1] - A[1], p[2] - A[2]];
+      const t = Math.max(0, Math.min(1, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / (ab[0] ** 2 + ab[1] ** 2 + ab[2] ** 2)));
+      const d = Math.hypot(ap[0] - ab[0] * t, ap[1] - ab[1] * t, ap[2] - ab[2] * t);
+      if (d < dm) { dm = d; melhor = nome; }
+    }
+    if (melhor === 'tronco' || melhor.startsWith('coxa')) roupa[v * 2] = 255;
+    // o top usa uma borda gradual pela largura do peito, para o recorte na axila sair liso
+    if (melhor === 'tronco' || melhor.startsWith('braco')) {
+      roupa[v * 2 + 1] = Math.round(255 * Math.max(0, Math.min(1, (0.19 - Math.abs(p[0])) / 0.03)));
+    }
+    if (melhor === 'cabeca' && p[1] > cab[1] - 0.06) {
+      const d = [p[0] - centro[0], p[1] - centro[1], p[2] - centro[2]];
+      const n = Math.hypot(...d) || 1;
+      const [dx, dy, dz] = [d[0] / n, d[1] / n, d[2] / n];
+      const topo = dy - 0.16 + 0.12 * Math.abs(dx);
+      const nuca = Math.min(-dz - 0.05, dy + 0.5);
+      campo[v] = Math.max(topo, nuca);
+    }
+  }
+  return { roupa, cabeloCampo: campo };
+}
+
+export async function criarProvador(container, aoProgresso) {
+  // ---------- dados do corpo ----------
+  let passos = 0;
+  const avisar = () => aoProgresso && aoProgresso(Math.round((++passos / 3) * 100));
+  const meta = await (await fetch('assets/corpo/corpo.json')).json();
+  avisar();
+  const [bufCorpo, bufMorfos] = await Promise.all([
+    baixar('assets/corpo/corpo.bin.gz').then((b) => (avisar(), b)),
+    baixar('assets/corpo/morfos.bin.gz').then((b) => (avisar(), b)),
+  ]);
+  const N = meta.vertices;
+  const base = lerArray(bufCorpo, meta.arrays.posicao);
+  const indices = lerArray(bufCorpo, meta.arrays.indices);
+  meta._indices = indices;
+  const attManga = lerArray(bufCorpo, meta.arrays.manga);
+  const attRoupa = lerArray(bufCorpo, meta.arrays.roupa);
+  const corOlho = lerArray(bufCorpo, meta.arrays.cor_olho);
+  const [K, L] = meta.morfos.shape;
+  // morfos gravados em "planos": todos os bytes baixos, depois todos os altos
+  const bytes = new Uint8Array(bufMorfos);
+  const morfos = new Float32Array(K * L);
+  const passo = meta.escalas[0];
+  for (let i = 0; i < K * L; i++) {
+    let v = bytes[i] | (bytes[i + K * L] << 8);
+    if (v > 32767) v -= 65536;
+    morfos[i] = v * passo;
+  }
+  const P = meta.projecao; // (targets x K)
+  const idxTarget = Object.fromEntries(meta.targets.map((n, i) => [n, i]));
+
+  // ---------- cena ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const celular = Math.min(window.innerWidth, window.innerHeight) < 600;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, celular ? 1.75 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   container.appendChild(renderer.domElement);
 
   const cena = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
-  camera.position.set(0, 1.25, 3.4);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  cena.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  cena.environmentIntensity = 0.55;
 
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
   const controles = new OrbitControls(camera, renderer.domElement);
-  controles.target.set(0, 1.0, 0);
   controles.enableDamping = true;
-  controles.minDistance = 0.8;
+  controles.dampingFactor = 0.08;
+  controles.minDistance = 0.45;
   controles.maxDistance = 6;
   controles.enablePan = false;
+  controles.minPolarAngle = 0.25;
+  controles.maxPolarAngle = Math.PI * 0.62;
 
-  cena.add(new THREE.HemisphereLight(0xffffff, 0x3a3340, 1.6));
-  const luz = new THREE.DirectionalLight(0xffffff, 1.8);
-  luz.position.set(2, 3, 2.5);
-  cena.add(luz);
-  const contra = new THREE.DirectionalLight(0xb9a6ff, 0.8);
-  contra.position.set(-2, 2, -3);
-  cena.add(contra);
+  const chave = new THREE.DirectionalLight('#fff1e4', 2.4);
+  chave.position.set(1.6, 3.2, 2.4);
+  chave.castShadow = true;
+  chave.shadow.mapSize.set(celular ? 1024 : 2048, celular ? 1024 : 2048);
+  Object.assign(chave.shadow.camera, { left: -1.2, right: 1.2, top: 2.2, bottom: -0.2, near: 0.5, far: 8 });
+  chave.shadow.bias = -0.0004;
+  chave.shadow.normalBias = 0.02;
+  chave.shadow.radius = 4;
+  const preenchimento = new THREE.DirectionalLight('#cfd8ff', 0.7);
+  preenchimento.position.set(-2.5, 1.6, 1.5);
+  const recorte = new THREE.DirectionalLight('#c7b3ff', 1.6);
+  recorte.position.set(-1.2, 2.4, -2.8);
+  const recorte2 = new THREE.DirectionalLight('#ffd9c4', 0.9);
+  recorte2.position.set(2.2, 1.2, -2.0);
+  cena.add(chave, preenchimento, recorte, recorte2, new THREE.HemisphereLight('#ffffff', '#3b3242', 0.35));
 
-  const chao = new THREE.Mesh(
-    new THREE.CircleGeometry(0.9, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2a2433, roughness: 1 })
+  // pedestal com aro de luz
+  const pedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.62, 0.66, 0.05, 72),
+    new THREE.MeshStandardMaterial({ color: '#211c28', roughness: 0.85, envMapIntensity: 0.12 })
   );
-  chao.rotation.x = -Math.PI / 2;
-  cena.add(chao);
+  pedestal.position.y = -0.025;
+  pedestal.receiveShadow = true;
+  const aro = new THREE.Mesh(
+    new THREE.TorusGeometry(0.64, 0.006, 8, 96),
+    new THREE.MeshBasicMaterial({ color: '#ff6b4a', transparent: true, opacity: 0.55 })
+  );
+  aro.rotation.x = Math.PI / 2;
+  aro.position.y = 0.001;
+  cena.add(pedestal, aro);
 
-  const pele = new THREE.MeshStandardMaterial({ color: TONS_DE_PELE[2], roughness: 0.62, metalness: 0 });
+  // ---------- malha do corpo ----------
+  const geo = new THREE.BufferGeometry();
+  const posicoes = new Float32Array(base);
+  geo.setAttribute('position', new THREE.BufferAttribute(posicoes, 3));
+  geo.setAttribute('manga', new THREE.BufferAttribute(attManga, 4));
+  const { roupa, cabeloCampo } = mascaras(base, meta, attRoupa);
+  geo.setAttribute('roupa', new THREE.BufferAttribute(roupa, 2, true));
+  geo.setAttribute('cabeloCampo', new THREE.BufferAttribute(cabeloCampo, 1));
+  geo.setAttribute('color', new THREE.BufferAttribute(corOlho, 3, true));
+  const G = meta.grupos;
+  // a malha-guia de cabelo do MakeHuman fica de fora: o cabelo é pintado na pele
+  geo.setIndex(new THREE.BufferAttribute(indices.subarray(0, G['helper-hair'][0]), 1));
+  geo.addGroup(G.body[0], G.body[1], 0);
+  geo.addGroup(G['helper-l-eye'][0], G['helper-l-eye'][1], 1);
+  geo.addGroup(G['helper-r-eye'][0], G['helper-r-eye'][1], 1);
 
+  const pele = criarPele();
+  const olho = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const corpo = new THREE.Mesh(geo, [pele, olho]);
+  corpo.castShadow = true;
+  corpo.receiveShadow = true;
+  cena.add(corpo);
+
+  const decals = new THREE.Group();
+  cena.add(decals);
+  const texturas = new Map();
+  function textura(estilo, variacao, repetir = false) {
+    const chaveT = `${estilo}-${variacao}-${repetir}`;
+    if (!texturas.has(chaveT)) {
+      const t = new THREE.CanvasTexture(desenharArte(estilo, variacao));
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      if (repetir) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      texturas.set(chaveT, t);
+    }
+    return texturas.get(chaveT);
+  }
+
+  const { nome: _n, ...inicial } = CORPOS.curvilineo;
   const estado = {
     corpo: 'curvilineo',
-    altura: 1,
-    porte: 1,
-    tom: TONS_DE_PELE[2],
+    ...inicial,
+    tom: TONS_DE_PELE[3],
+    roupa: CORES_DE_ROUPA[0],
+    cabelo: CORES_DE_CABELO[0],
+    semCabelo: false,
+    top: true,
     estilo: 'tribal',
     secundarios: ['blackwork', 'geometrico'],
     composicao: 'unica',
@@ -70,176 +343,118 @@ export function criarProvador(container) {
     tamanho: 1,
     giro: 0,
     variacao: 1,
-    pontoManual: null, // { parte, ponto, normal } quando a pessoa clica no corpo
+    pontoManual: null, // { parte, ponto, normal } quando a pessoa toca no corpo
   };
 
-  let corpo = new THREE.Group();
-  let partes = {};
-  const decals = new THREE.Group();
-  cena.add(corpo, decals);
-  const texturas = new Map();
-
-  function textura(estilo, variacao) {
-    const chave = `${estilo}-${variacao}`;
-    if (!texturas.has(chave)) {
-      const t = new THREE.CanvasTexture(desenharArte(estilo, variacao));
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
-      texturas.set(chave, t);
+  // ---------- morfos (mesma lógica de mistura do MakeHuman) ----------
+  function pesosTargets() {
+    const w = new Float32Array(meta.targets.length);
+    const tres = (v) => (v < 0.5 ? [1 - 2 * v, 2 * v, 0] : [0, 2 - 2 * v, 2 * v - 1]);
+    const g = [1 - estado.genero, estado.genero];
+    const m = tres(estado.musculo);
+    const p = tres(estado.peso);
+    const nomesM = ['minmuscle', 'averagemuscle', 'maxmuscle'];
+    const nomesP = ['minweight', 'averageweight', 'maxweight'];
+    const h = estado.altura;
+    ['female', 'male'].forEach((gen, gi) => {
+      nomesM.forEach((mu, mi) => {
+        nomesP.forEach((pe, pi) => {
+          const peso = g[gi] * m[mi] * p[pi];
+          if (!peso) return;
+          w[idxTarget[`macrodetails/universal-${gen}-young-${mu}-${pe}`]] += peso;
+          if (h < 0) w[idxTarget[`macrodetails/height/${gen}-young-${mu}-${pe}-minheight`]] += peso * -h;
+          if (h > 0) w[idxTarget[`macrodetails/height/${gen}-young-${mu}-${pe}-maxheight`]] += peso * h;
+        });
+      });
+    });
+    for (const [k, [menos, mais]] of Object.entries(meta.detalhes)) {
+      let v = estado[k] || 0;
+      if (k === 'busto') v *= g[0]; // o busto acompanha os traços femininos
+      if (v < 0) w[idxTarget[menos]] += -v;
+      if (v > 0) w[idxTarget[mais]] += v;
     }
-    return texturas.get(chave);
+    return w;
   }
 
-  function capsula(raio, comprimento) {
-    return new THREE.CapsuleGeometry(raio, comprimento, 8, 24);
-  }
-
-  function montarCorpo() {
-    cena.remove(corpo);
-    corpo.traverse((o) => o.geometry && o.geometry.dispose());
-    corpo = new THREE.Group();
-    partes = {};
-    const c = CORPOS[estado.corpo];
-    const m = c.membro;
-
-    // tronco em torno (lathe), com perfil suavizado por spline: quadril > cintura > peito > ombro
-    const controle = [
-      [0.02, 0.8],
-      [c.quadril * 0.7, 0.82],
-      [c.quadril * 0.93, 0.88],
-      [c.quadril, 0.95],
-      [(c.quadril + c.cintura) / 2, 1.03],
-      [c.cintura, 1.1],
-      [c.ombro * 0.74, 1.2],
-      [c.ombro * 0.84, 1.3],
-      [c.ombro * 0.86, 1.37],
-      [c.ombro * 0.62, 1.44],
-      [0.075, 1.48],
-      [0.02, 1.49],
-    ].map(([x, y]) => new THREE.Vector2(x, y));
-    const perfil = new THREE.SplineCurve(controle).getPoints(70);
-    perfil.unshift(new THREE.Vector2(0.0001, 0.8));
-    perfil.push(new THREE.Vector2(0.0001, 1.49));
-    const tronco = new THREE.Mesh(new THREE.LatheGeometry(perfil, 64), pele);
-    tronco.scale.z = c.profundidade;
-    tronco.name = 'tronco';
-    corpo.add(tronco);
-    partes.tronco = tronco;
-
-    const pescoco = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.055, 0.12, 24), pele);
-    pescoco.position.y = 1.51;
-    corpo.add(pescoco);
-    const cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.1, 32, 24), pele);
-    cabeca.scale.set(0.92, 1.12, 1);
-    cabeca.position.y = 1.66;
-    corpo.add(cabeca);
-    const nariz = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), pele);
-    nariz.scale.set(0.8, 1.2, 1);
-    nariz.position.set(0, 1.655, 0.098);
-    corpo.add(nariz);
-
-    // braços (pose em A, levemente afastados)
-    for (const lado of [1, -1]) {
-      const sufixo = lado === 1 ? 'D' : 'E';
-      const ombro = new THREE.Group();
-      ombro.position.set(lado * (c.ombro * 0.86 + 0.025), 1.39, 0);
-      ombro.rotation.z = lado * 0.2;
-      corpo.add(ombro);
-      const deltoide = new THREE.Mesh(new THREE.SphereGeometry(0.058 * m, 24, 18), pele);
-      deltoide.position.y = -0.03;
-      ombro.add(deltoide);
-      const braco = new THREE.Mesh(capsula(0.046 * m, 0.24), pele);
-      braco.position.y = -0.16;
-      braco.name = 'braco' + sufixo;
-      ombro.add(braco);
-      const cotovelo = new THREE.Group();
-      cotovelo.position.y = -0.31;
-      cotovelo.rotation.z = -lado * 0.06;
-      ombro.add(cotovelo);
-      const antebraco = new THREE.Mesh(capsula(0.038 * m, 0.22), pele);
-      antebraco.position.y = -0.14;
-      antebraco.name = 'antebraco' + sufixo;
-      cotovelo.add(antebraco);
-      const mao = new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 16), pele);
-      mao.scale.set(0.7, 1.35, 0.45);
-      mao.position.y = -0.32;
-      cotovelo.add(mao);
-      partes['braco' + sufixo] = braco;
-      partes['antebraco' + sufixo] = antebraco;
-
-      // pernas
-      const quadril = new THREE.Group();
-      quadril.position.set(lado * c.quadril * 0.5, 0.93, 0);
-      quadril.rotation.z = lado * 0.03;
-      corpo.add(quadril);
-      const coxa = new THREE.Mesh(capsula(0.072 * m, 0.3), pele);
-      coxa.position.y = -0.22;
-      coxa.name = 'coxa' + sufixo;
-      quadril.add(coxa);
-      const joelho = new THREE.Group();
-      joelho.position.y = -0.45;
-      quadril.add(joelho);
-      const canela = new THREE.Mesh(capsula(0.054 * m, 0.3), pele);
-      canela.position.y = -0.19;
-      canela.name = 'canela' + sufixo;
-      joelho.add(canela);
-      const pe = new THREE.Mesh(capsula(0.035, 0.12), pele);
-      pe.rotation.x = Math.PI / 2;
-      pe.scale.set(1.15, 1, 0.8);
-      pe.position.set(0, -0.415, 0.045);
-      joelho.add(pe);
-      partes['coxa' + sufixo] = coxa;
-      partes['canela' + sufixo] = canela;
+  function aplicarMorfos() {
+    const w = pesosTargets();
+    const c = new Float32Array(K);
+    for (let t = 0; t < w.length; t++) {
+      if (!w[t]) continue;
+      const linha = P[t];
+      for (let k = 0; k < K; k++) c[k] += w[t] * linha[k];
     }
-
-    corpo.scale.set(estado.porte, estado.altura, estado.porte);
-    cena.add(corpo);
-    corpo.updateMatrixWorld(true);
+    posicoes.set(base);
+    for (let k = 0; k < K; k++) {
+      const ck = c[k];
+      if (Math.abs(ck) < 1e-6) continue;
+      const off = k * L;
+      for (let i = 0; i < L; i++) posicoes[i] += ck * morfos[off + i];
+    }
+    // pés no chão
+    let minY = Infinity;
+    for (let i = 1; i < N * 3; i += 3) if (posicoes[i] < minY) minY = posicoes[i];
+    for (let i = 1; i < N * 3; i += 3) posicoes[i] -= minY;
+    geo.attributes.position.needsUpdate = true;
+    const u = pele.userData.u;
+    const yj = (n) => posicoes[meta.juntas[n] * 3 + 1];
+    u.faixaShort.value.set(yj('joint-r-upper-leg') + (yj('joint-r-knee') - yj('joint-r-upper-leg')) * 0.3, yj('joint-pelvis') + 0.065);
+    topAlto = yj('joint-r-shoulder') - 0.105;
+    u.faixaTop.value.set(yj('joint-spine-2') - 0.025, topAlto);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
   }
 
+  const junta = (nome) => {
+    const i = meta.juntas[nome];
+    return new THREE.Vector3(posicoes[i * 3], posicoes[i * 3 + 1], posicoes[i * 3 + 2]);
+  };
+
+  // ---------- tatuagens ----------
   const raycaster = new THREE.Raycaster();
-
-  // Acha o ponto da pele de uma parte, olhando a partir de uma direção.
-  function pontoNaParte(parte, dir, ajusteY = 0) {
-    const malha = partes[parte];
-    const caixa = new THREE.Box3().setFromObject(malha);
-    const centro = caixa.getCenter(new THREE.Vector3());
-    centro.y += ajusteY * estado.altura;
+  function pontoNaPele(ponto, dir) {
     const d = new THREE.Vector3(...dir).normalize();
-    raycaster.set(centro.clone().addScaledVector(d, 2), d.clone().negate());
-    const hit = raycaster.intersectObject(malha, false)[0];
+    raycaster.set(ponto.clone().addScaledVector(d, 0.6), d.clone().negate());
+    const hits = raycaster.intersectObject(corpo, false);
+    const hit = hits.find((h) => h.face && h.face.materialIndex === 0) || hits[0];
     if (!hit) return null;
-    const normal = hit.face.normal.clone().transformDirection(malha.matrixWorld);
-    return { malha, ponto: hit.point, normal };
+    return { ponto: hit.point.clone(), normal: hit.face.normal.clone().normalize() };
+  }
+  function alvoDaRegiao(chaveR) {
+    const a = ALVOS[chaveR];
+    const p = junta(a.a).lerp(junta(a.b), a.t);
+    if (a.dx) p.x += a.dx;
+    return pontoNaPele(p, a.dir);
   }
 
+  let ultimoAlvo = null;
+  let topAlto = 1.24;
+  let tamanhoAtual = 0.14;
   function colar(alvo, estilo, variacao, tamanho, profundidade, giroExtra = 0) {
     if (!alvo) return;
     const ajudante = new THREE.Object3D();
     ajudante.position.copy(alvo.ponto);
     ajudante.lookAt(alvo.ponto.clone().add(alvo.normal));
     ajudante.rotateZ(estado.giro + giroExtra);
-    const geo = new DecalGeometry(alvo.malha, alvo.ponto, ajudante.rotation, new THREE.Vector3(tamanho, tamanho, profundidade));
-    const mat = new THREE.MeshStandardMaterial({
+    const g = new DecalGeometry(corpo, alvo.ponto, ajudante.rotation, new THREE.Vector3(tamanho, tamanho, profundidade));
+    const m = new THREE.MeshPhysicalMaterial({
       map: textura(estilo, variacao),
       transparent: true,
-      opacity: 0.93,
+      opacity: 0.9,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -4,
-      roughness: 0.7,
+      roughness: 0.6,
+      sheen: 0.2,
+      sheenColor: new THREE.Color('#ff8f73'),
     });
-    decals.add(new THREE.Mesh(geo, mat));
+    const d = new THREE.Mesh(g, m);
+    d.receiveShadow = true;
+    decals.add(d);
   }
 
-  const mangas = [];
   function limparDecals() {
-    while (mangas.length) {
-      const m = mangas.pop();
-      m.material.map.dispose();
-      m.material.dispose();
-      m.parent && m.parent.remove(m);
-    }
     for (const d of [...decals.children]) {
       d.geometry.dispose();
       d.material.dispose();
@@ -249,76 +464,101 @@ export function criarProvador(container) {
 
   function aplicarTatuagens() {
     limparDecals();
-    corpo.updateMatrixWorld(true);
+    const u = pele.userData.u;
     const s = estado.tamanho;
     const v = estado.variacao;
     const comp = estado.composicao;
+    u.mangaAtiva.value = 0;
+    ultimoAlvo = null;
 
     if (comp === 'manga' || comp === 'meiamanga') {
-      // fechamento: a arte é repetida em volta do membro, como uma "manga" na pele
-      const partesManga = comp === 'manga' ? ['bracoD', 'antebracoD'] : ['antebracoD'];
-      partesManga.forEach((p, i) => {
-        const t = new THREE.CanvasTexture(desenharArte(estado.estilo, v + i));
-        t.colorSpace = THREE.SRGBColorSpace;
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        // 2 cópias em volta do membro e 1 ao longo; o controle de tamanho muda a densidade
-        t.repeat.set(Math.max(1, Math.round(2 / s)), Math.max(1, Math.round(1 / s)));
-        t.rotation = estado.giro;
-        const mat = new THREE.MeshStandardMaterial({
-          map: t,
-          transparent: true,
-          opacity: 0.93,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -4,
-          roughness: 0.7,
-        });
-        const manga = new THREE.Mesh(partes[p].geometry, mat);
-        manga.scale.setScalar(1.004);
-        manga.userData.manga = true;
-        partes[p].add(manga);
-        mangas.push(manga);
-      });
-      return;
-    }
-    if (comp === 'patchwork') {
-      colar(pontoNaParte('antebracoD', [0, 0, 1], 0.02), estado.estilo, v, 0.1 * s, 0.06);
-      colar(pontoNaParte('bracoD', [0.5, 0, 1]), estado.secundarios[0], v + 1, 0.09 * s, 0.06);
-      colar(pontoNaParte('antebracoD', [1, 0, 0.2], -0.07), estado.secundarios[1], v + 2, 0.07 * s, 0.05);
-      colar(pontoNaParte('coxaD', [0, 0, 1], 0.05), estado.estilo, v + 3, 0.11 * s, 0.07);
-      return;
-    }
-    // peça única: na região escolhida ou onde a pessoa clicou
-    let alvo;
-    let base = 0.16;
-    let prof = 0.08;
-    if (estado.pontoManual) {
-      const m = partes[estado.pontoManual.parte];
-      if (m) alvo = { malha: m, ponto: estado.pontoManual.ponto, normal: estado.pontoManual.normal };
-      if (estado.pontoManual.parte === 'tronco') {
-        base = 0.2;
-        prof = 0.12;
-      }
+      // fechamento: a arte se repete em volta do braço, no próprio material da pele
+      const [c1, c2] = meta.braco_comp.direito;
+      u.mangaAtiva.value = 1;
+      u.mangaInicio.value = comp === 'manga' ? c1 * 0.12 + 0.01 : c1 + 0.015;
+      u.mangaFim.value = c1 + c2 * 0.93;
+      u.mangaArte.value = textura(estado.estilo, v, true);
+      u.mangaRepeticao.value.set(Math.max(2, Math.round(3 / s)), 1 / (0.12 * s));
+      u.mangaGiro.value = estado.giro;
+      ultimoAlvo = alvoDaRegiao(comp === 'manga' ? 'braco' : 'antebraco');
+    } else if (comp === 'patchwork') {
+      colar(alvoDaRegiao('antebraco'), estado.estilo, v, 0.1 * s, 0.08);
+      colar(pontoNaPele(junta('joint-r-shoulder').lerp(junta('joint-r-elbow'), 0.55), [-1, 0, 0.4]), estado.secundarios[0] || estado.estilo, v + 1, 0.09 * s, 0.08);
+      colar(pontoNaPele(junta('joint-r-elbow').lerp(junta('joint-r-hand'), 0.75), [-1, 0, 0.2]), estado.secundarios[1] || estado.estilo, v + 2, 0.065 * s, 0.06);
+      colar(alvoDaRegiao('coxa'), estado.estilo, v + 3, 0.12 * s, 0.1);
+      colar(pontoNaPele(junta('joint-r-knee').lerp(junta('joint-r-ankle'), 0.3), [-0.3, 0, 1]), estado.secundarios[0] || estado.estilo, v + 4, 0.08 * s, 0.08);
+      ultimoAlvo = alvoDaRegiao('braco');
     } else {
-      const a = ALVOS[estado.regiao];
-      alvo = pontoNaParte(a.parte, a.dir, a.ajusteY || 0);
-      if (estado.regiao === 'costas' || estado.regiao === 'peito') {
-        base = 0.24;
-        prof = 0.14;
+      let alvo;
+      let tamBase;
+      if (estado.pontoManual) {
+        alvo = estado.pontoManual;
+        tamBase = estado.pontoManual.parte === 'tronco' ? 0.2 : 0.13;
+      } else {
+        alvo = alvoDaRegiao(estado.regiao);
+        tamBase = ALVOS[estado.regiao].base;
       }
-      if (estado.regiao === 'coxa') base = 0.16;
+      colar(alvo, estado.estilo, v, tamBase * s, tamBase * 0.8);
+      ultimoAlvo = alvo;
+      tamanhoAtual = tamBase * s;
     }
-    colar(alvo, estado.estilo, v, base * s, prof);
+    // o top se ajusta para não cobrir a tatuagem no tronco: abre nas costas ou desce na frente
+    u.mostrarTop.value = estado.top ? 1 : 0;
+    u.topCostas.value = 1;
+    u.faixaTop.value.y = topAlto;
+    const noTronco = comp === 'unica' && ultimoAlvo && (estado.pontoManual ? estado.pontoManual.parte === 'tronco' : ['peito', 'costas'].includes(estado.regiao));
+    if (noTronco) {
+      const acimaDoTop = ultimoAlvo.ponto.y + tamanhoAtual / 2 < u.faixaTop.value.x + 0.01;
+      const abaixo = ultimoAlvo.ponto.y < u.faixaTop.value.x + 0.03;
+      if (ultimoAlvo.normal.z < 0) u.topCostas.value = 0;
+      else if (abaixo || acimaDoTop) { /* tatuagem fora do top: nada muda */ }
+      else u.faixaTop.value.y = Math.min(topAlto, Math.max(u.faixaTop.value.x + 0.07, ultimoAlvo.ponto.y - tamanhoAtual / 2 - 0.004));
+    }
   }
 
-  function posicionarCamera(lado) {
-    const alvoY = { frente: 0.9, costas: 0.9, lado: 1.2 }[lado] * estado.altura;
-    controles.target.set(0, alvoY, 0);
-    const pos = { frente: [0.6, 1.15, 3.5], costas: [-0.6, 1.15, -3.5], lado: [2.3, 1.45, 1.3] }[lado];
-    camera.position.set(pos[0], pos[1] * estado.altura, pos[2]);
+  // ---------- câmera com transição suave ----------
+  let animacao = null;
+  function irPara(posicao, alvo, duracao = 700) {
+    animacao = {
+      de: camera.position.clone(), para: posicao,
+      alvoDe: controles.target.clone(), alvoPara: alvo,
+      inicio: performance.now(), duracao,
+    };
+  }
+  function enquadrar(vista) {
+    const box = geo.boundingBox;
+    const alturaCorpo = box.max.y - box.min.y;
+    const meio = alturaCorpo * 0.53;
+    const dist = alturaCorpo * 2.15;
+    if (vista === 'tatuagem' && ultimoAlvo) {
+      const alvo = ultimoAlvo.ponto.clone();
+      const dir = ultimoAlvo.normal.clone().setY(ultimoAlvo.normal.y * 0.5 + 0.12).normalize();
+      irPara(alvo.clone().addScaledVector(dir, 0.95), alvo);
+      return;
+    }
+    if (vista === 'rosto') {
+      const cab = junta('joint-head');
+      irPara(new THREE.Vector3(0.12, cab.y + 0.02, 0.85), new THREE.Vector3(0, cab.y - 0.02, 0));
+      return;
+    }
+    const pos = { frente: [0.35, 0.62, 1], costas: [-0.35, 0.62, -1], lado: [-1, 0.6, 0.25] }[vista] || [0.35, 0.62, 1];
+    const v = new THREE.Vector3(pos[0], 0, pos[2]).normalize().multiplyScalar(dist);
+    irPara(new THREE.Vector3(v.x, alturaCorpo * pos[1], v.z), new THREE.Vector3(0, meio, 0));
   }
 
-  // Clique no corpo para posicionar a tatuagem
+  // ---------- toque no corpo para posicionar ----------
+  function parteMaisProxima(p) {
+    let melhor = ['tronco', Infinity];
+    for (const [nome, a, b] of SEGMENTOS) {
+      const A = junta(a);
+      const B = junta(b);
+      const ab = B.clone().sub(A);
+      const t = THREE.MathUtils.clamp(p.clone().sub(A).dot(ab) / ab.lengthSq(), 0, 1);
+      const d = A.clone().addScaledVector(ab, t).distanceTo(p) * (nome === 'tronco' ? 0.55 : 1);
+      if (d < melhor[1]) melhor = [nome, d];
+    }
+    return melhor[0];
+  }
   let inicioToque = null;
   renderer.domElement.addEventListener('pointerdown', (e) => (inicioToque = [e.clientX, e.clientY]));
   renderer.domElement.addEventListener('pointerup', (e) => {
@@ -329,16 +569,12 @@ export function criarProvador(container) {
     const r = renderer.domElement.getBoundingClientRect();
     const mouse = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(mouse, camera);
-    const alvos = Object.values(partes);
-    const hit = raycaster.intersectObjects(alvos, false)[0];
-    if (!hit) return;
-    const nomeParte = Object.keys(partes).find((k) => partes[k] === hit.object);
-    estado.pontoManual = {
-      parte: nomeParte,
-      ponto: hit.point.clone(),
-      normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld),
-    };
-    if (estado.composicao !== 'unica') estado.composicao = 'unica';
+    const hit = raycaster.intersectObject(corpo, false)[0];
+    if (!hit || hit.face.materialIndex !== 0) return;
+    const parte = parteMaisProxima(hit.point);
+    if (parte === 'cabeca') return;
+    estado.pontoManual = { parte, ponto: hit.point.clone(), normal: hit.face.normal.clone() };
+    estado.composicao = 'unica';
     aplicarTatuagens();
     api.aoMudar && api.aoMudar(estado);
   });
@@ -354,33 +590,85 @@ export function criarProvador(container) {
   redimensionar();
 
   let ativo = true;
-  renderer.setAnimationLoop(() => {
+  renderer.setAnimationLoop((agora) => {
     if (!ativo) return;
+    if (animacao) {
+      const t = Math.min(1, (agora - animacao.inicio) / animacao.duracao);
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      camera.position.lerpVectors(animacao.de, animacao.para, e);
+      controles.target.lerpVectors(animacao.alvoDe, animacao.alvoPara, e);
+      if (t >= 1) animacao = null;
+    }
     controles.update();
     renderer.render(cena, camera);
   });
+  controles.addEventListener('start', () => (animacao = null));
 
-  montarCorpo();
+  // ajustes de corpo chegam em rajadas (sliders): agrupa num quadro só
+  let pendente = false;
+  let reenquadrar = false;
+  function agendarCorpo(enquadrarDepois) {
+    reenquadrar = reenquadrar || enquadrarDepois;
+    if (pendente) return;
+    pendente = true;
+    requestAnimationFrame(() => {
+      pendente = false;
+      aplicarMorfos();
+      aplicarTatuagens();
+      if (reenquadrar) enquadrar('frente');
+      reenquadrar = false;
+    });
+  }
+
+  aplicarMorfos();
   aplicarTatuagens();
-  posicionarCamera('frente');
+  enquadrar('frente');
+  camera.position.copy(animacao.para);
+  controles.target.copy(animacao.alvoPara);
+  animacao = null;
 
+  const CHAVES_CORPO = ['genero', 'peso', 'musculo', 'altura', ...AJUSTES.detalhes.map((d) => d[0])];
   const api = {
     estado,
     aoMudar: null,
     atualizar(mudancas) {
-      const corpoMudou = ['corpo', 'altura', 'porte'].some((k) => k in mudancas && mudancas[k] !== estado[k]);
+      mudancas = { ...mudancas };
+      const trocaDeCorpo = !!(mudancas.corpo || mudancas._aleatorio);
+      delete mudancas._aleatorio;
+      if (mudancas.corpo && CORPOS[mudancas.corpo]) {
+        const { nome, ...valores } = CORPOS[mudancas.corpo];
+        Object.assign(mudancas, valores);
+      } else if (CHAVES_CORPO.some((k) => k in mudancas)) {
+        mudancas.corpo = null; // ajustou à mão: sai do ponto de partida
+      }
+      const corpoMudou = CHAVES_CORPO.some((k) => k in mudancas && mudancas[k] !== estado[k]);
       Object.assign(estado, mudancas);
       if ('regiao' in mudancas || 'composicao' in mudancas) estado.pontoManual = null;
       if ('tom' in mudancas) pele.color.set(estado.tom);
+      if ('roupa' in mudancas) pele.userData.u.corRoupa.value.set(estado.roupa);
+      if ('cabelo' in mudancas) pele.userData.u.corCabelo.value.set(estado.cabelo);
+      if ('semCabelo' in mudancas) pele.userData.u.mostrarCabelo.value = estado.semCabelo ? 0 : 1;
       if (corpoMudou) {
-        // o clique manual não vale mais depois de mudar o corpo
-        estado.pontoManual = null;
-        montarCorpo();
+        estado.pontoManual = null; // a marcação feita à mão não vale depois de mudar o corpo
+        agendarCorpo(trocaDeCorpo);
+      } else {
+        aplicarTatuagens();
       }
-      aplicarTatuagens();
-      if ('regiao' in mudancas) posicionarCamera(ALVOS[estado.regiao].camera);
-      if ('composicao' in mudancas && mudancas.composicao !== 'unica') posicionarCamera('frente');
+      if ('regiao' in mudancas || 'composicao' in mudancas) {
+        requestAnimationFrame(() => requestAnimationFrame(() => enquadrar('tatuagem')));
+      }
     },
+    aleatorio() {
+      const r = (a, b) => a + Math.random() * (b - a);
+      const g = Math.random() < 0.5 ? r(0, 0.3) : r(0.7, 1);
+      api.atualizar({
+        genero: g, peso: r(0.15, 0.9), musculo: r(0.2, 0.9), altura: r(-0.8, 0.8),
+        ombros: r(-0.5, 0.6), cintura: r(-0.5, 0.5), quadril: r(-0.4, 0.7), barriga: r(-0.5, 0.5), busto: r(-0.3, 0.8),
+        tom: TONS_DE_PELE[Math.floor(Math.random() * TONS_DE_PELE.length)],
+        _aleatorio: true,
+      });
+    },
+    vista: enquadrar,
     novaVariacao() {
       estado.variacao += 1;
       aplicarTatuagens();
@@ -393,8 +681,9 @@ export function criarProvador(container) {
       ativo = !p;
     },
     redimensionar,
-    // usado nos testes automáticos
-    _contarDecals: () => decals.children.length + mangas.length,
+    // usados nos testes automáticos
+    _contarDecals: () => decals.children.length + pele.userData.u.mangaAtiva.value,
+    _alturaCorpo: () => geo.boundingBox.max.y - geo.boundingBox.min.y,
   };
   return api;
 }

@@ -238,7 +238,10 @@ $('#form-chat').addEventListener('submit', (e) => {
 });
 
 // ---------- briefing ----------
-const NOME_DA_PARTE = { antebracoD: 'Antebraço', bracoD: 'Braço', tronco: 'Tronco', coxaD: 'Coxa', canelaD: 'Perna' };
+const NOME_DA_PARTE = {
+  antebracoD: 'Antebraço direito', antebracoE: 'Antebraço esquerdo', bracoD: 'Braço direito', bracoE: 'Braço esquerdo',
+  tronco: 'Tronco', coxaD: 'Coxa direita', coxaE: 'Coxa esquerda', canelaD: 'Perna direita', canelaE: 'Perna esquerda',
+};
 
 // O que a pessoa ajustou no provador entra no briefing.
 function ajustesDoProvador() {
@@ -313,10 +316,13 @@ function abrirProvador() {
 
 async function criarProvadorUmaVez() {
   try {
-    const { criarProvador, CORPOS, TONS_DE_PELE } = await import('./provador3d.js');
-    app.provador = criarProvador($('#palco'));
+    const mod = await import('./provador3d.js');
+    const texto = $('#carregando-texto');
+    app.provador = await mod.criarProvador($('#palco'), (pct) => {
+      texto.textContent = `Preparando o corpo 3D… ${pct}%`;
+    });
     $('#carregando').remove();
-    montarPainel(CORPOS, TONS_DE_PELE);
+    montarPainel(mod);
     if (app.perfil) {
       app.provador.atualizar({
         estilo: app.perfil.principal,
@@ -330,6 +336,8 @@ async function criarProvadorUmaVez() {
     window.__provador = app.provador; // para testes
   } catch (err) {
     console.error(err);
+    const c = $('#carregando');
+    if (c) c.remove();
     $('#aviso-3d').hidden = false;
   }
 }
@@ -345,26 +353,76 @@ function botoes(box, itens, aoClicar) {
   }
 }
 
-function montarPainel(CORPOS, TONS) {
-  const pv = app.provador;
-  botoes($('#corpos'), Object.entries(CORPOS).map(([k, c]) => [k, c.nome]), (k) => { pv.atualizar({ corpo: k }); sincronizarPainel(); });
-  botoes($('#regioes'), Object.entries(REGIOES).map(([k, r]) => [k, r.nome]), (k) => { pv.atualizar({ regiao: k, composicao: 'unica' }); sincronizarPainel(); });
-  const tons = $('#tons');
-  TONS.forEach((t, i) => {
+function bolinhas(box, cores, rotulo, aoClicar) {
+  box.innerHTML = '';
+  cores.forEach((cor, i) => {
     const b = document.createElement('button');
-    b.style.background = t;
-    b.dataset.chave = t;
-    b.setAttribute('aria-label', `Tom de pele ${i + 1}`);
-    b.onclick = () => { pv.atualizar({ tom: t }); sincronizarPainel(); };
-    tons.appendChild(b);
+    b.style.background = cor;
+    b.dataset.chave = cor;
+    b.setAttribute('aria-label', `${rotulo} ${i + 1}`);
+    b.onclick = () => aoClicar(cor);
+    box.appendChild(b);
   });
+}
+
+// Mostra o valor como "pontos" para a direita ou esquerda do meio, sem número técnico.
+function textoDoValor(v, min, max) {
+  const meio = (min + max) / 2;
+  const p = Math.round(((v - meio) / (max - meio)) * 100);
+  return p === 0 ? 'meio' : p > 0 ? `+${p}` : `${p}`;
+}
+
+function controles(box, lista) {
+  const pv = app.provador;
+  box.innerHTML = '';
+  for (const [chave, rotulo, esq, dir, min, max] of lista) {
+    const d = document.createElement('div');
+    d.className = 'controle';
+    d.innerHTML = `
+      <div class="controle-topo"><strong>${rotulo}</strong><span data-valor="${chave}"></span></div>
+      <input type="range" id="aj-${chave}" min="${min}" max="${max}" step="0.01" aria-label="${rotulo}" />
+      <div class="controle-pontas"><span>${esq}</span><span>${dir}</span></div>`;
+    d.querySelector('input').oninput = (e) => {
+      pv.atualizar({ [chave]: parseFloat(e.target.value) });
+      sincronizarPainel();
+    };
+    box.appendChild(d);
+  }
+}
+
+function montarPainel({ CORPOS, TONS_DE_PELE, CORES_DE_ROUPA, CORES_DE_CABELO, AJUSTES }) {
+  const pv = app.provador;
+  const mudar = (m) => { pv.atualizar(m); sincronizarPainel(); };
+
+  // guias do painel
+  document.querySelectorAll('.guias button').forEach((b) => {
+    b.onclick = () => {
+      document.querySelectorAll('.guias button').forEach((x) => x.classList.toggle('atual', x === b));
+      document.querySelectorAll('.guia').forEach((g) => g.classList.toggle('ativa', g.id === b.dataset.guia));
+    };
+  });
+  document.querySelectorAll('#vistas button').forEach((b) => (b.onclick = () => pv.vista(b.dataset.vista)));
+
+  botoes($('#corpos'), Object.entries(CORPOS).map(([k, c]) => [k, c.nome]), (k) => mudar({ corpo: k }));
+  controles($('#ajustes-principais'), AJUSTES.principais);
+  controles($('#ajustes-detalhes'), AJUSTES.detalhes);
+  $('#aleatorio').onclick = () => { pv.aleatorio(); sincronizarPainel(); };
+  $('#zerar-detalhes').onclick = () => mudar(Object.fromEntries(AJUSTES.detalhes.map((d) => [d[0], 0])));
+
+  bolinhas($('#tons'), TONS_DE_PELE, 'Tom de pele', (t) => mudar({ tom: t }));
+  bolinhas($('#cabelos'), CORES_DE_CABELO, 'Cor do cabelo', (c) => mudar({ cabelo: c, semCabelo: false }));
+  bolinhas($('#roupas'), CORES_DE_ROUPA, 'Cor da roupa', (c) => mudar({ roupa: c }));
+  $('#sem-cabelo').onchange = (e) => mudar({ semCabelo: e.target.checked });
+  $('#com-top').onchange = (e) => mudar({ top: e.target.checked });
+
+  botoes($('#regioes'), Object.entries(REGIOES).map(([k, r]) => [k, r.nome]), (k) => mudar({ regiao: k, composicao: 'unica' }));
   $('#sel-estilo').innerHTML = Object.entries(ESTILOS).map(([k, e]) => `<option value="${k}">${e.curto}</option>`).join('');
   $('#sel-composicao').innerHTML = ['unica', 'patchwork', 'manga', 'meiamanga']
     .map((k) => `<option value="${k}">${COMPOSICOES[k].nome}</option>`)
     .join('');
   $('#sel-estilo').onchange = (e) => pv.atualizar({ estilo: e.target.value });
-  $('#sel-composicao').onchange = (e) => { pv.atualizar({ composicao: e.target.value }); sincronizarPainel(); };
-  for (const id of ['altura', 'porte', 'tamanho', 'giro']) {
+  $('#sel-composicao').onchange = (e) => mudar({ composicao: e.target.value });
+  for (const id of ['tamanho', 'giro']) {
     $('#' + id).oninput = (e) => pv.atualizar({ [id]: parseFloat(e.target.value) });
   }
   $('#outra-ref').onclick = () => pv.novaVariacao();
@@ -382,10 +440,23 @@ function sincronizarPainel() {
   const marcar = (sel, valor) => document.querySelectorAll(sel + ' button').forEach((b) => b.classList.toggle('atual', b.dataset.chave === valor));
   marcar('#corpos', s.corpo);
   marcar('#tons', s.tom);
+  marcar('#cabelos', s.semCabelo ? null : s.cabelo);
+  marcar('#roupas', s.roupa);
   marcar('#regioes', s.pontoManual || s.composicao !== 'unica' ? null : s.regiao);
+  document.querySelectorAll('.controle input').forEach((inp) => {
+    const chave = inp.id.replace('aj-', '');
+    inp.value = s[chave];
+    const rot = document.querySelector(`[data-valor="${chave}"]`);
+    if (rot) rot.textContent = textoDoValor(s[chave], parseFloat(inp.min), parseFloat(inp.max));
+  });
+  $('#sem-cabelo').checked = s.semCabelo;
+  $('#com-top').checked = s.top;
+  const marcado = $('#ponto-marcado');
+  marcado.hidden = !s.pontoManual;
+  if (s.pontoManual) marcado.textContent = `Posição marcada à mão: ${NOME_DA_PARTE[s.pontoManual.parte] || 'corpo'}. Escolha uma região para voltar ao automático.`;
   $('#sel-estilo').value = s.estilo;
   $('#sel-composicao').value = ['unica', 'patchwork', 'manga', 'meiamanga'].includes(s.composicao) ? s.composicao : 'unica';
-  for (const id of ['altura', 'porte', 'tamanho', 'giro']) $('#' + id).value = s[id];
+  for (const id of ['tamanho', 'giro']) $('#' + id).value = s[id];
 }
 
 // ---------- partida ----------

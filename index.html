@@ -127,29 +127,65 @@
       <section id="provador" class="tela">
         <div class="provador">
           <div class="palco" id="palco">
-            <p class="carregando" id="carregando">Carregando o 3D…</p>
-            <p class="dica">Arraste para girar · role ou pince para aproximar · toque no corpo para mudar a posição da tatuagem</p>
+            <div class="carregando" id="carregando">
+              <div class="giro-carga"></div>
+              <p id="carregando-texto">Preparando o corpo 3D…</p>
+            </div>
+            <div class="vistas" id="vistas" aria-label="Ângulo da câmera">
+              <button data-vista="frente">Frente</button>
+              <button data-vista="lado">Lado</button>
+              <button data-vista="costas">Costas</button>
+              <button data-vista="rosto">Rosto</button>
+              <button data-vista="tatuagem" class="destaque">Ver tattoo</button>
+            </div>
+            <p class="dica">Arraste para girar · role ou pince para aproximar · toque no corpo para posicionar a tatuagem</p>
           </div>
           <aside class="painel">
-            <h3>Corpo</h3>
-            <div class="grupo-botoes" id="corpos"></div>
-            <label>Altura <input type="range" id="altura" min="0.9" max="1.1" step="0.01" value="1" /></label>
-            <label>Porte <input type="range" id="porte" min="0.85" max="1.25" step="0.01" value="1" /></label>
-            <div class="rotulo">Tom de pele</div>
-            <div class="tons" id="tons"></div>
-
-            <h3>Tatuagem</h3>
-            <label>Estilo <select id="sel-estilo"></select></label>
-            <label>Composição <select id="sel-composicao"></select></label>
-            <div class="rotulo">Região</div>
-            <div class="grupo-botoes pequeno" id="regioes"></div>
-            <label>Tamanho <input type="range" id="tamanho" min="0.5" max="1.8" step="0.01" value="1" /></label>
-            <label>Girar arte <input type="range" id="giro" min="-3.14" max="3.14" step="0.01" value="0" /></label>
-            <div class="acoes coluna">
-              <button class="botao" id="outra-ref">Outra referência</button>
-              <button class="botao" id="baixar-img">Salvar imagem</button>
+            <div class="guias" role="tablist">
+              <button role="tab" data-guia="g-corpo" class="atual">Corpo</button>
+              <button role="tab" data-guia="g-detalhes">Detalhes</button>
+              <button role="tab" data-guia="g-visual">Visual</button>
+              <button role="tab" data-guia="g-tattoo">Tatuagem</button>
             </div>
-            <p class="nota">As artes são exemplos gerados pelo protótipo. No app real, as referências vêm de tatuadores que autorizaram o uso.</p>
+
+            <div class="guia ativa" id="g-corpo">
+              <div class="rotulo">Ponto de partida</div>
+              <div class="grupo-botoes" id="corpos"></div>
+              <div class="controles" id="ajustes-principais"></div>
+              <button class="botao" id="aleatorio">Corpo aleatório</button>
+            </div>
+
+            <div class="guia" id="g-detalhes">
+              <p class="nota">Ajuste fino das medidas. O botão abaixo desfaz tudo desta aba.</p>
+              <div class="controles" id="ajustes-detalhes"></div>
+              <button class="botao" id="zerar-detalhes">Voltar ao meio</button>
+            </div>
+
+            <div class="guia" id="g-visual">
+              <div class="rotulo">Tom de pele</div>
+              <div class="tons" id="tons"></div>
+              <div class="rotulo">Cabelo</div>
+              <div class="tons" id="cabelos"></div>
+              <label class="check"><input type="checkbox" id="sem-cabelo" /> Sem cabelo</label>
+              <div class="rotulo">Cor da roupa</div>
+              <div class="tons" id="roupas"></div>
+              <label class="check"><input type="checkbox" id="com-top" checked /> Usar top (some sozinho ao tatuar peito ou costas)</label>
+            </div>
+
+            <div class="guia" id="g-tattoo">
+              <label>Estilo <select id="sel-estilo"></select></label>
+              <label>Composição <select id="sel-composicao"></select></label>
+              <div class="rotulo">Região</div>
+              <div class="grupo-botoes pequeno" id="regioes"></div>
+              <p class="nota" id="ponto-marcado" hidden></p>
+              <label>Tamanho <input type="range" id="tamanho" min="0.5" max="1.8" step="0.01" value="1" /></label>
+              <label>Girar arte <input type="range" id="giro" min="-3.14" max="3.14" step="0.01" value="0" /></label>
+              <div class="acoes coluna">
+                <button class="botao" id="outra-ref">Outra referência</button>
+                <button class="botao" id="baixar-img">Salvar imagem</button>
+              </div>
+              <p class="nota">As artes são exemplos gerados pelo protótipo. No app real, as referências vêm de tatuadores que autorizaram o uso.</p>
+            </div>
           </aside>
         </div>
       </section>

@@ -10,7 +10,7 @@ O nome é provisório. Este protótipo serve para apresentar a ideia: não tem s
 2. **Prévia e desbloqueio**: a pessoa vê o nome do estilo principal e desbloqueia o resultado completo com nome e contato, com consentimento separado para uso dos dados e para comunicações (LGPD). No protótipo nada é enviado; fica só no navegador.
 3. **Resultado**: nome do perfil (ex.: "Tribal de traço forte"), afinidade com o estilo principal e dois secundários, composição sugerida (peça única, patchwork, fechamento de braço, meia manga ou projeto em etapas) e região sugerida.
 4. **Consultora de estilo**: conversa roteirizada que explica o resultado, sugere composição e região, troca de estilo, leva ao provador e monta o briefing para o tatuador. Ela orienta estilo e composição; não gera arte e não dá orientação médica.
-5. **Provador 3D**: três corpos base originais (esguio, curvilíneo, atlético), ajuste de altura, porte e tom de pele, escolha de estilo, composição e região, tamanho e giro da arte, clique no corpo para posicionar a tatuagem e botão para salvar a imagem.
+5. **Provador 3D**: criador de corpo com malha humana realista. Seis pontos de partida (curvilíneo, suave, forte, esguio, atlético, robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga), toque no corpo para posicionar e botão para salvar a imagem. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
 6. **Briefing**: resumo com estilo, composição, região e imagem do provador, com botão para copiar o texto.
 
 Estilos incluídos: tradicional, neo-tradicional, fine line, blackwork, tribal, cybertribal, geométrico/pontilhismo, aquarela, ornamental e minimalista.
@@ -64,7 +64,9 @@ js/dados.js         estilos, composições, regiões e perguntas do quiz, com os
 js/quiz.js          cálculo da pontuação e do resultado
 js/agente.js        consultora simulada (ponto de troca pela IA real)
 js/artes.js         artes de exemplo desenhadas por código
-js/provador3d.js    cena 3D, corpos base e projeção da arte
+js/provador3d.js    cena 3D, mistura dos ajustes do corpo, roupa, cabelo e projeção da arte
+assets/corpo/       corpo base e ajustes já compactados (gerados pelo script abaixo)
+ferramentas/        gerar_corpo.py: gera assets/corpo a partir dos dados do MakeHuman
 js/app.js           navegação e ligação entre as telas
 vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar sem internet
 ```
@@ -73,16 +75,28 @@ vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar
 
 - **Perguntas e pesos do quiz**: `js/dados.js`. Cada opção soma pontos em estilos (`e`), composições (`c`) e regiões (`r`); valores negativos penalizam. Não precisa mexer na lógica.
 - **Ligar uma IA de verdade na consultora**: `js/agente.js`, função `responder()`. A troca deve passar por um servidor seu, para a chave da API nunca ficar no navegador. O prompt de sistema e as ações que a consultora pode pedir (abrir no provador, gerar briefing) já estão descritos no arquivo.
-- **Corpos e regiões do provador**: `js/provador3d.js` (`CORPOS` e `ALVOS`).
+- **Pontos de partida, controles e regiões do provador**: `js/provador3d.js` (`CORPOS`, `AJUSTES` e `ALVOS`).
+- **Gerar o corpo de novo ou incluir mais ajustes**: baixe o repositório [MPFB2](https://github.com/makehumancommunity/mpfb2) e rode, com Python 3 e NumPy,
+
+  ```
+  python3 ferramentas/gerar_corpo.py CAMINHO/mpfb2/src/mpfb/data assets/corpo
+  ```
+
+  O script junta os ajustes (targets) do MakeHuman, comprime com SVD e grava três arquivos que o navegador descompacta sozinho.
+
+### Peso do carregamento
+
+O provador só baixa o 3D quando a pessoa abre a aba. O corpo e os ajustes somam cerca de 850 KB, além da biblioteca Three.js (cerca de 420 KB compactada pelo servidor). No celular, isso leva poucos segundos em 4G.
 
 ## Próximos passos (do plano de produto)
 
-- Corpos com malha mais realista e ajustes por morph targets, poses prontas e mais regiões.
+- Poses prontas, cabelos e roupas em malha própria, mais regiões e tatuagens nos dois lados do corpo.
 - Catálogo de referências licenciadas (portfólio de tatuadores que autorizaram, flashes liberados).
 - Consultora com IA real, busca de referências e briefing em PDF.
 - Área do tatuador (fase 2) e app de celular, realidade aumentada e escaneamento do corpo (fase 3).
 
 ## Créditos e direitos
 
-- Todas as artes, os corpos e a interface são originais e feitos para este protótipo; nenhum modelo, arte ou interface de jogo ou app existente foi copiado.
+- As artes, a interface, as roupas e o cabelo pintados no corpo são originais e feitos para este protótipo; nenhum modelo, arte, ícone ou interface de jogo ou app existente foi copiado.
+- O corpo humano base e os ajustes de forma vêm do [MakeHuman](http://www.makehumancommunity.org) / [MPFB2](https://github.com/makehumancommunity/mpfb2), cujos dados são de domínio público (licença CC0 1.0). Agradecemos à comunidade MakeHuman.
 - [Three.js](https://threejs.org) é distribuído sob a licença MIT (veja `vendor/three/LICENSE`).

@@ -1,0 +1,399 @@
+// Navegação e telas do protótipo.
+import { ESTILOS, COMPOSICOES, REGIOES, PERGUNTAS } from './dados.js';
+import { resultado, precisaDesempate } from './quiz.js';
+import { urlDaArte } from './artes.js';
+import { boasVindas, responder, gerarBriefing } from './agente.js';
+
+const $ = (s) => document.querySelector(s);
+const salvo = JSON.parse(localStorage.getItem('prototipo-tattoo') || '{}');
+
+const app = {
+  respostas: {},
+  passo: 0,
+  desempate: null,
+  emDesempate: null,
+  perfil: salvo.perfil || null,
+  nome: salvo.nome || '',
+  desbloqueado: !!salvo.perfil,
+  provador: null,
+  chatIniciado: false,
+};
+
+function guardar() {
+  localStorage.setItem('prototipo-tattoo', JSON.stringify({ perfil: app.perfil, nome: app.nome }));
+}
+
+// ---------- navegação ----------
+function ir(tela) {
+  if ((tela === 'resultado' || tela === 'consultora') && !app.desbloqueado) tela = app.perfil ? 'previa' : 'quiz';
+  if (tela === 'quiz' && app.passo >= PERGUNTAS.length && !app.emDesempate) {
+    app.respostas = {};
+    app.passo = 0;
+    app.desempate = null;
+  }
+  if (tela === 'quiz' && app.passo === 0 && !app.emDesempate) mostrarPergunta();
+  document.querySelectorAll('.tela').forEach((t) => t.classList.toggle('ativa', t.id === tela));
+  document.querySelectorAll('.abas button').forEach((b) => b.classList.toggle('atual', b.dataset.ir === tela));
+  if (tela === 'consultora') iniciarChat();
+  if (tela === 'provador') abrirProvador();
+  else if (app.provador && document.querySelector('#provador').dataset.visto) {
+    // guarda a última vista do corpo para o briefing antes de esconder o 3D
+    app.ultimaImagem = app.provador.capturarImagem();
+    app.provador.pausar(true);
+  }
+  if (tela === 'provador') document.querySelector('#provador').dataset.visto = '1';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  history.replaceState(null, '', '#' + tela);
+}
+
+function atualizarAbas() {
+  document.querySelectorAll('[data-precisa="resultado"]').forEach((b) => (b.disabled = !app.desbloqueado));
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ir]');
+  if (b && !b.disabled) ir(b.dataset.ir);
+});
+
+// ---------- início ----------
+function montarVitrine() {
+  const v = $('#vitrine');
+  for (const [k, e] of Object.entries(ESTILOS)) {
+    const f = document.createElement('figure');
+    f.innerHTML = `<img src="${urlDaArte(k, 1)}" alt="Exemplo de ${e.curto}"><figcaption>${e.curto}</figcaption>`;
+    v.appendChild(f);
+  }
+}
+
+// ---------- quiz ----------
+function mostrarPergunta() {
+  const total = PERGUNTAS.length;
+  let p;
+  if (app.emDesempate) {
+    const [a, b] = app.emDesempate;
+    p = {
+      titulo: 'Quase lá! Qual dessas duas tem mais a sua cara?',
+      tipo: 'imagens',
+      opcoes: [
+        { texto: ESTILOS[a].curto, arte: a, chave: a },
+        { texto: ESTILOS[b].curto, arte: b, chave: b },
+      ],
+    };
+    $('#contador').textContent = 'Pergunta de desempate';
+    $('#barra').style.width = '100%';
+  } else {
+    p = PERGUNTAS[app.passo];
+    $('#contador').textContent = `Pergunta ${app.passo + 1} de ${total}`;
+    $('#barra').style.width = `${(app.passo / total) * 100}%`;
+  }
+  $('#pergunta').textContent = p.titulo;
+  const box = $('#opcoes');
+  box.className = 'opcoes' + (p.tipo === 'imagens' ? ' imagens' : '');
+  box.innerHTML = '';
+  p.opcoes.forEach((op, i) => {
+    const b = document.createElement('button');
+    b.className = 'opcao';
+    b.innerHTML = (op.arte ? `<img src="${urlDaArte(op.arte, 2)}" alt="">` : '') + `<span>${op.texto}</span>`;
+    b.onclick = () => responderPergunta(app.emDesempate ? op.chave : i);
+    box.appendChild(b);
+  });
+  $('#voltar').style.visibility = app.passo > 0 || app.emDesempate ? 'visible' : 'hidden';
+}
+
+function responderPergunta(valor) {
+  if (app.emDesempate) {
+    app.desempate = valor;
+    app.emDesempate = null;
+    return concluirQuiz();
+  }
+  app.respostas[PERGUNTAS[app.passo].id] = valor;
+  app.passo++;
+  if (app.passo < PERGUNTAS.length) return mostrarPergunta();
+  const empate = precisaDesempate(app.respostas);
+  if (empate) {
+    app.emDesempate = empate;
+    return mostrarPergunta();
+  }
+  concluirQuiz();
+}
+
+$('#voltar').onclick = () => {
+  if (app.emDesempate) app.emDesempate = null;
+  else if (app.passo > 0) app.passo--;
+  mostrarPergunta();
+};
+
+function concluirQuiz() {
+  app.perfil = resultado(app.respostas, app.desempate);
+  app.desbloqueado = false;
+  app.chatIniciado = false;
+  $('#mensagens').innerHTML = '';
+  $('#previa-estilo').textContent = ESTILOS[app.perfil.principal].nome;
+  atualizarAbas();
+  ir('previa');
+}
+
+function reiniciarQuiz() {
+  app.respostas = {};
+  app.passo = 0;
+  app.desempate = null;
+  app.emDesempate = null;
+  ir('quiz');
+}
+$('#refazer').onclick = reiniciarQuiz;
+
+// ---------- desbloqueio ----------
+$('#form-desbloqueio').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const dados = new FormData(e.target);
+  app.nome = (dados.get('nome') || '').toString().trim();
+  app.desbloqueado = true;
+  // PROTÓTIPO: aqui o app real enviaria o contato e os consentimentos ao backend.
+  guardar();
+  mostrarResultado();
+  atualizarAbas();
+  ir('resultado');
+});
+
+// ---------- resultado ----------
+function mostrarResultado() {
+  const p = app.perfil;
+  const est = ESTILOS[p.principal];
+  $('#res-arte').src = urlDaArte(p.principal, 1);
+  $('#res-ola').textContent = app.nome ? `${app.nome}, seu perfil é` : 'Seu perfil é';
+  $('#res-perfil').textContent = p.perfil;
+  $('#res-descricao').textContent = est.descricao;
+  $('#res-afinidade').innerHTML = [p.principal, ...p.secundarios]
+    .map((k) => `<div class="barra-afinidade"><span>${ESTILOS[k].curto}</span><span><i style="width:${p.afinidade[k]}%"></i></span><span>${p.afinidade[k]}%</span></div>`)
+    .join('');
+  $('#res-composicao').innerHTML = `<strong>${COMPOSICOES[p.composicao].nome}</strong><br>${COMPOSICOES[p.composicao].descricao}`;
+  $('#res-regiao').innerHTML = `<strong>${REGIOES[p.regiao].nome}</strong><br>Você pode testar outras regiões no provador.`;
+}
+
+// ---------- consultora ----------
+function negrito(t) {
+  const esc = t.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return esc.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+function adicionarMensagem(quem, texto, extraHtml = '') {
+  const m = document.createElement('div');
+  m.className = 'msg ' + quem;
+  m.innerHTML = negrito(texto) + extraHtml;
+  $('#mensagens').appendChild(m);
+  $('#mensagens').scrollTop = 1e6;
+}
+
+function mostrarSugestoes(lista = []) {
+  const box = $('#sugestoes');
+  box.innerHTML = '';
+  lista.forEach((s) => {
+    const b = document.createElement('button');
+    b.textContent = s;
+    b.onclick = () => enviarChat(s);
+    box.appendChild(b);
+  });
+}
+
+function iniciarChat() {
+  if (app.chatIniciado || !app.perfil) return;
+  app.chatIniciado = true;
+  const r = boasVindas(app.perfil);
+  adicionarMensagem('agente', r.texto);
+  mostrarSugestoes(r.sugestoes);
+}
+
+function enviarChat(texto) {
+  if (!texto.trim()) return;
+  adicionarMensagem('pessoa', texto);
+  mostrarSugestoes([]);
+  setTimeout(() => {
+    const r = responder(texto, app.perfil);
+    let extra = '';
+    if (r.acao?.tipo === 'gerar_briefing') {
+      const b = gerarBriefing(app.perfil, ajustesDoProvador());
+      extra = `<pre>${textoBriefing(b)}</pre>`;
+    }
+    adicionarMensagem('agente', r.texto, extra);
+    mostrarSugestoes(r.sugestoes);
+    if (r.acao?.tipo === 'abrir_no_provador') {
+      guardar();
+      setTimeout(async () => {
+        ir('provador');
+        await abrirProvador();
+        if (!app.provador) return;
+        if (r.acao.estilo) app.provador.atualizar({ estilo: r.acao.estilo, secundarios: app.perfil.secundarios });
+        if (r.acao.novaVariacao) app.provador.novaVariacao();
+        sincronizarPainel();
+      }, 700);
+    }
+  }, 450);
+}
+
+$('#form-chat').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const i = $('#texto-chat');
+  enviarChat(i.value);
+  i.value = '';
+});
+
+// ---------- briefing ----------
+const NOME_DA_PARTE = { antebracoD: 'Antebraço', bracoD: 'Braço', tronco: 'Tronco', coxaD: 'Coxa', canelaD: 'Perna' };
+
+// O que a pessoa ajustou no provador entra no briefing.
+function ajustesDoProvador() {
+  if (!app.provador || !document.querySelector('#provador').dataset.visto) return {};
+  const s = app.provador.estado;
+  const aj = {
+    estilo: s.estilo,
+    composicao: s.composicao,
+    tamanho: `Escala ${Math.round(s.tamanho * 100)}% no provador; medida final com o tatuador`,
+  };
+  if (s.pontoManual) aj.regiaoTexto = `${NOME_DA_PARTE[s.pontoManual.parte] || 'Corpo'} (posição marcada no provador)`;
+  else if (s.composicao === 'manga') aj.regiaoTexto = 'Braço inteiro';
+  else if (s.composicao === 'meiamanga') aj.regiaoTexto = 'Antebraço inteiro';
+  else if (s.composicao === 'patchwork') aj.regiaoTexto = 'Braço e perna (peças avulsas)';
+  else aj.regiao = s.regiao;
+  return aj;
+}
+
+function textoBriefing(b) {
+  return [
+    `Estilo: ${b.estilo}`,
+    `Estilos de apoio: ${b.estilos_secundarios.join(', ')}`,
+    `Composição: ${b.composicao}`,
+    `Região: ${b.regiao}`,
+    `Tamanho: ${b.tamanho}`,
+    `Observações: ${b.observacoes}`,
+  ].join('\n');
+}
+
+function abrirBriefing() {
+  if (!app.perfil) return;
+  const b = gerarBriefing(app.perfil, ajustesDoProvador());
+  $('#briefing-dados').innerHTML = [
+    ['Estilo', b.estilo],
+    ['Estilos de apoio', b.estilos_secundarios.join(', ')],
+    ['Composição', b.composicao],
+    ['Região', b.regiao],
+    ['Tamanho', b.tamanho],
+    ['Observações', b.observacoes],
+  ]
+    .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+    .join('');
+  const img = $('#briefing-img');
+  const vista = $('#provador').classList.contains('ativa') && app.provador ? app.provador.capturarImagem() : app.ultimaImagem;
+  if (vista) {
+    img.src = vista;
+    img.hidden = false;
+  } else img.hidden = true;
+  $('#copiar-briefing').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(textoBriefing(b));
+      $('#copiar-briefing').textContent = 'Copiado!';
+    } catch {
+      $('#copiar-briefing').textContent = 'Não foi possível copiar';
+    }
+  };
+  $('#copiar-briefing').textContent = 'Copiar texto';
+  $('#briefing').showModal();
+}
+$('#abrir-briefing').onclick = abrirBriefing;
+
+// ---------- provador 3D ----------
+let promessaProvador = null;
+function abrirProvador() {
+  if (!promessaProvador) promessaProvador = criarProvadorUmaVez();
+  return promessaProvador.then(() => {
+    if (!app.provador) return;
+    app.provador.pausar(false);
+    app.provador.redimensionar();
+  });
+}
+
+async function criarProvadorUmaVez() {
+  try {
+    const { criarProvador, CORPOS, TONS_DE_PELE } = await import('./provador3d.js');
+    app.provador = criarProvador($('#palco'));
+    $('#carregando').remove();
+    montarPainel(CORPOS, TONS_DE_PELE);
+    if (app.perfil) {
+      app.provador.atualizar({
+        estilo: app.perfil.principal,
+        secundarios: app.perfil.secundarios,
+        composicao: app.perfil.composicao,
+        regiao: app.perfil.regiao,
+      });
+    }
+    app.provador.aoMudar = sincronizarPainel;
+    sincronizarPainel();
+    window.__provador = app.provador; // para testes
+  } catch (err) {
+    console.error(err);
+    $('#aviso-3d').hidden = false;
+  }
+}
+
+function botoes(box, itens, aoClicar) {
+  box.innerHTML = '';
+  for (const [chave, rotulo] of itens) {
+    const b = document.createElement('button');
+    b.textContent = rotulo;
+    b.dataset.chave = chave;
+    b.onclick = () => aoClicar(chave);
+    box.appendChild(b);
+  }
+}
+
+function montarPainel(CORPOS, TONS) {
+  const pv = app.provador;
+  botoes($('#corpos'), Object.entries(CORPOS).map(([k, c]) => [k, c.nome]), (k) => { pv.atualizar({ corpo: k }); sincronizarPainel(); });
+  botoes($('#regioes'), Object.entries(REGIOES).map(([k, r]) => [k, r.nome]), (k) => { pv.atualizar({ regiao: k, composicao: 'unica' }); sincronizarPainel(); });
+  const tons = $('#tons');
+  TONS.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.style.background = t;
+    b.dataset.chave = t;
+    b.setAttribute('aria-label', `Tom de pele ${i + 1}`);
+    b.onclick = () => { pv.atualizar({ tom: t }); sincronizarPainel(); };
+    tons.appendChild(b);
+  });
+  $('#sel-estilo').innerHTML = Object.entries(ESTILOS).map(([k, e]) => `<option value="${k}">${e.curto}</option>`).join('');
+  $('#sel-composicao').innerHTML = ['unica', 'patchwork', 'manga', 'meiamanga']
+    .map((k) => `<option value="${k}">${COMPOSICOES[k].nome}</option>`)
+    .join('');
+  $('#sel-estilo').onchange = (e) => pv.atualizar({ estilo: e.target.value });
+  $('#sel-composicao').onchange = (e) => { pv.atualizar({ composicao: e.target.value }); sincronizarPainel(); };
+  for (const id of ['altura', 'porte', 'tamanho', 'giro']) {
+    $('#' + id).oninput = (e) => pv.atualizar({ [id]: parseFloat(e.target.value) });
+  }
+  $('#outra-ref').onclick = () => pv.novaVariacao();
+  $('#baixar-img').onclick = () => {
+    const a = document.createElement('a');
+    a.href = pv.capturarImagem();
+    a.download = 'minha-tattoo-3d.png';
+    a.click();
+  };
+}
+
+function sincronizarPainel() {
+  if (!app.provador) return;
+  const s = app.provador.estado;
+  const marcar = (sel, valor) => document.querySelectorAll(sel + ' button').forEach((b) => b.classList.toggle('atual', b.dataset.chave === valor));
+  marcar('#corpos', s.corpo);
+  marcar('#tons', s.tom);
+  marcar('#regioes', s.pontoManual || s.composicao !== 'unica' ? null : s.regiao);
+  $('#sel-estilo').value = s.estilo;
+  $('#sel-composicao').value = ['unica', 'patchwork', 'manga', 'meiamanga'].includes(s.composicao) ? s.composicao : 'unica';
+  for (const id of ['altura', 'porte', 'tamanho', 'giro']) $('#' + id).value = s[id];
+}
+
+// ---------- partida ----------
+montarVitrine();
+atualizarAbas();
+if (app.perfil) {
+  $('#previa-estilo').textContent = ESTILOS[app.perfil.principal].nome;
+  mostrarResultado();
+}
+const inicial = location.hash.replace('#', '');
+ir(['quiz', 'resultado', 'consultora', 'provador'].includes(inicial) ? inicial : 'inicio');

@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Descubra sua tattoo · protótipo</title>
+    <meta name="description" content="Protótipo: quiz de estilo de tatuagem, consultora de estilo e provador 3D." />
+    <link rel="stylesheet" href="css/estilo.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/three.module.js",
+          "three/addons/": "./vendor/three/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header class="topo">
+      <button class="marca" data-ir="inicio" aria-label="Início">
+        <span class="marca-ponto"></span> Descubra sua tattoo
+        <small>protótipo</small>
+      </button>
+      <nav class="abas" aria-label="Seções">
+        <button data-ir="quiz">Quiz</button>
+        <button data-ir="resultado" data-precisa="resultado">Resultado</button>
+        <button data-ir="consultora" data-precisa="resultado">Consultora</button>
+        <button data-ir="provador">Provador 3D</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- INÍCIO -->
+      <section id="inicio" class="tela ativa">
+        <div class="hero">
+          <p class="selo">Quiz · Consultora · Provador 3D</p>
+          <h1>Descubra o estilo de tatuagem que é a sua cara</h1>
+          <p class="sub">Responda 9 perguntas rápidas, desbloqueie seu resultado, converse com a consultora de estilo e veja a ideia no corpo em 3D antes de ir ao estúdio.</p>
+          <div class="acoes">
+            <button class="botao primario grande" data-ir="quiz">Começar o quiz</button>
+            <button class="botao" data-ir="provador">Ir direto ao provador 3D</button>
+          </div>
+          <div class="vitrine" id="vitrine"></div>
+        </div>
+      </section>
+
+      <!-- QUIZ -->
+      <section id="quiz" class="tela">
+        <div class="cartao quiz">
+          <div class="progresso"><div class="barra" id="barra"></div></div>
+          <p class="contador" id="contador"></p>
+          <h2 id="pergunta"></h2>
+          <div class="opcoes" id="opcoes"></div>
+          <button class="link" id="voltar">← Voltar</button>
+        </div>
+      </section>
+
+      <!-- PRÉVIA + DESBLOQUEIO -->
+      <section id="previa" class="tela">
+        <div class="cartao">
+          <p class="selo">Seu estilo principal</p>
+          <h2 id="previa-estilo"></h2>
+          <div class="borrado" aria-hidden="true">
+            <div class="falso-resultado">
+              <div class="falso-img"></div>
+              <p>Dois estilos secundários, composição ideal e região sugerida para você.</p>
+              <p>Arte de exemplo pronta para ver no corpo em 3D.</p>
+            </div>
+            <div class="cadeado">🔒 Resultado completo bloqueado</div>
+          </div>
+          <form id="form-desbloqueio" class="formulario">
+            <label>Seu nome <input name="nome" required autocomplete="given-name" /></label>
+            <label>E-mail ou WhatsApp <input name="contato" required /></label>
+            <label class="check"><input type="checkbox" name="dados" required /> Concordo com o uso dos meus dados para gerar o resultado.</label>
+            <label class="check"><input type="checkbox" name="comunicacoes" /> Quero receber novidades (opcional).</label>
+            <button class="botao primario grande" type="submit">Desbloquear meu resultado</button>
+            <p class="nota">Protótipo: nada é enviado. Os dados ficam só neste navegador.</p>
+          </form>
+        </div>
+      </section>
+
+      <!-- RESULTADO -->
+      <section id="resultado" class="tela">
+        <div class="cartao resultado">
+          <div class="resultado-topo">
+            <img id="res-arte" alt="Arte de exemplo do estilo" />
+            <div>
+              <p class="selo" id="res-ola"></p>
+              <h2 id="res-perfil"></h2>
+              <p id="res-descricao"></p>
+            </div>
+          </div>
+          <div class="grade-info">
+            <div><h3>Afinidade</h3><div id="res-afinidade"></div></div>
+            <div><h3>Composição</h3><p id="res-composicao"></p></div>
+            <div><h3>Região sugerida</h3><p id="res-regiao"></p></div>
+          </div>
+          <div class="acoes">
+            <button class="botao primario" data-ir="consultora">Conversar com a consultora</button>
+            <button class="botao" data-ir="provador">Ver no corpo 3D</button>
+            <button class="botao" id="abrir-briefing">Montar briefing</button>
+            <button class="link" id="refazer">Refazer o quiz</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CONSULTORA -->
+      <section id="consultora" class="tela">
+        <div class="cartao chat">
+          <div class="chat-topo">
+            <div class="avatar">✦</div>
+            <div>
+              <strong>Consultora de estilo</strong>
+              <small>Simulada neste protótipo · orienta estilo e composição, não gera arte</small>
+            </div>
+          </div>
+          <div class="mensagens" id="mensagens" aria-live="polite"></div>
+          <div class="sugestoes" id="sugestoes"></div>
+          <form class="entrada" id="form-chat">
+            <input id="texto-chat" placeholder="Escreva sua dúvida…" autocomplete="off" />
+            <button class="botao primario" type="submit">Enviar</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- PROVADOR 3D -->
+      <section id="provador" class="tela">
+        <div class="provador">
+          <div class="palco" id="palco">
+            <p class="carregando" id="carregando">Carregando o 3D…</p>
+            <p class="dica">Arraste para girar · role ou pince para aproximar · toque no corpo para mudar a posição da tatuagem</p>
+          </div>
+          <aside class="painel">
+            <h3>Corpo</h3>
+            <div class="grupo-botoes" id="corpos"></div>
+            <label>Altura <input type="range" id="altura" min="0.9" max="1.1" step="0.01" value="1" /></label>
+            <label>Porte <input type="range" id="porte" min="0.85" max="1.25" step="0.01" value="1" /></label>
+            <div class="rotulo">Tom de pele</div>
+            <div class="tons" id="tons"></div>
+
+            <h3>Tatuagem</h3>
+            <label>Estilo <select id="sel-estilo"></select></label>
+            <label>Composição <select id="sel-composicao"></select></label>
+            <div class="rotulo">Região</div>
+            <div class="grupo-botoes pequeno" id="regioes"></div>
+            <label>Tamanho <input type="range" id="tamanho" min="0.5" max="1.8" step="0.01" value="1" /></label>
+            <label>Girar arte <input type="range" id="giro" min="-3.14" max="3.14" step="0.01" value="0" /></label>
+            <div class="acoes coluna">
+              <button class="botao" id="outra-ref">Outra referência</button>
+              <button class="botao" id="baixar-img">Salvar imagem</button>
+            </div>
+            <p class="nota">As artes são exemplos gerados pelo protótipo. No app real, as referências vêm de tatuadores que autorizaram o uso.</p>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <!-- BRIEFING -->
+    <dialog id="briefing">
+      <form method="dialog" class="cartao">
+        <h2>Briefing para o tatuador</h2>
+        <img id="briefing-img" alt="Vista do provador 3D" />
+        <dl id="briefing-dados"></dl>
+        <div class="acoes">
+          <button class="botao primario" type="button" id="copiar-briefing">Copiar texto</button>
+          <button class="botao">Fechar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="aviso-3d" id="aviso-3d" hidden>Seu navegador não abriu o 3D. Tente pelo Chrome, Edge, Firefox ou Safari atualizados.</div>
+
+    <script type="module" src="js/app.js"></script>
+  </body>
+</html>

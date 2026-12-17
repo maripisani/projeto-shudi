@@ -390,7 +390,7 @@ function controles(box, lista) {
   }
 }
 
-function montarPainel({ CORPOS, TONS_DE_PELE, CORES_DE_ROUPA, CORES_DE_CABELO, AJUSTES }) {
+function montarPainel({ CORPOS, GRUPOS, TONS_DE_PELE, CORES_DE_ROUPA, CORES_DE_CABELO, AJUSTES }) {
   const pv = app.provador;
   const mudar = (m) => { pv.atualizar(m); sincronizarPainel(); };
 
@@ -403,7 +403,9 @@ function montarPainel({ CORPOS, TONS_DE_PELE, CORES_DE_ROUPA, CORES_DE_CABELO, A
   });
   document.querySelectorAll('#vistas button').forEach((b) => (b.onclick = () => pv.vista(b.dataset.vista)));
 
+  botoes($('#grupos'), Object.entries(GRUPOS).map(([k, g]) => [k, g.nome]), (k) => mudar({ grupo: k }));
   botoes($('#corpos'), Object.entries(CORPOS).map(([k, c]) => [k, c.nome]), (k) => mudar({ corpo: k }));
+  document.querySelectorAll('#corpos button').forEach((b) => (b.dataset.grupo = CORPOS[b.dataset.chave].grupo));
   controles($('#ajustes-principais'), AJUSTES.principais);
   controles($('#ajustes-detalhes'), AJUSTES.detalhes);
   $('#aleatorio').onclick = () => { pv.aleatorio(); sincronizarPainel(); };
@@ -438,7 +440,9 @@ function sincronizarPainel() {
   if (!app.provador) return;
   const s = app.provador.estado;
   const marcar = (sel, valor) => document.querySelectorAll(sel + ' button').forEach((b) => b.classList.toggle('atual', b.dataset.chave === valor));
+  marcar('#grupos', s.grupo);
   marcar('#corpos', s.corpo);
+  document.querySelectorAll('#corpos button').forEach((b) => (b.hidden = b.dataset.grupo !== s.grupo));
   marcar('#tons', s.tom);
   marcar('#cabelos', s.semCabelo ? null : s.cabelo);
   marcar('#roupas', s.roupa);

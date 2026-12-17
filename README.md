@@ -10,7 +10,7 @@ O nome é provisório. Este protótipo serve para apresentar a ideia: não tem s
 2. **Prévia e desbloqueio**: a pessoa vê o nome do estilo principal e desbloqueia o resultado completo com nome e contato, com consentimento separado para uso dos dados e para comunicações (LGPD). No protótipo nada é enviado; fica só no navegador.
 3. **Resultado**: nome do perfil (ex.: "Tribal de traço forte"), afinidade com o estilo principal e dois secundários, composição sugerida (peça única, patchwork, fechamento de braço, meia manga ou projeto em etapas) e região sugerida.
 4. **Consultora de estilo**: conversa roteirizada que explica o resultado, sugere composição e região, troca de estilo, leva ao provador e monta o briefing para o tatuador. Ela orienta estilo e composição; não gera arte e não dá orientação médica.
-5. **Provador 3D**: criador de corpo com malha humana realista. Seis pontos de partida (curvilíneo, suave, forte, esguio, atlético, robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga), toque no corpo para posicionar e botão para salvar a imagem. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
+5. **Provador 3D**: criador de corpo com malha humana realista. Escolha entre corpo feminino e masculino, com quatro pontos de partida em cada (curvilíneo, suave, forte e esguia; atlético, médio, esguio e robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga), toque no corpo para posicionar e botão para salvar a imagem. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
 6. **Briefing**: resumo com estilo, composição, região e imagem do provador, com botão para copiar o texto.
 
 Estilos incluídos: tradicional, neo-tradicional, fine line, blackwork, tribal, cybertribal, geométrico/pontilhismo, aquarela, ornamental e minimalista.
@@ -86,7 +86,7 @@ vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar
 
 ### Peso do carregamento
 
-O provador só baixa o 3D quando a pessoa abre a aba. O corpo e os ajustes somam cerca de 850 KB, além da biblioteca Three.js (cerca de 420 KB compactada pelo servidor). No celular, isso leva poucos segundos em 4G.
+O provador só baixa o 3D quando a pessoa abre a aba. O corpo e os ajustes somam cerca de 950 KB, além da biblioteca Three.js (cerca de 420 KB compactada pelo servidor). No celular, isso leva poucos segundos em 4G.
 
 ## Próximos passos (do plano de produto)
 

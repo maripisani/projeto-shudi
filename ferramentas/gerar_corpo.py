@@ -81,6 +81,11 @@ def ler_target(rel):
     return d[sub] * ESCALA
 
 nomes, mats = [], []
+# No MakeHuman o gênero vem dos alvos por etnia (o 'universal' médio é vazio).
+for gen in ['female', 'male']:
+    # média das três etnias, como o MakeHuman faz por padrão (1/3 cada)
+    nomes.append(f'macrodetails/{gen}-young')
+    mats.append(sum(ler_target(f'macrodetails/{et}-{gen}-young') for et in ['african', 'asian', 'caucasian']) / 3)
 for gen in ['female', 'male']:
     for mu in ['minmuscle', 'averagemuscle', 'maxmuscle']:
         for pe in ['minweight', 'averageweight', 'maxweight']:

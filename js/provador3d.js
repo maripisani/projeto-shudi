@@ -17,13 +17,18 @@ export const CORES_DE_CABELO = ['#1b1512', '#3b2618', '#6b4428', '#a8784a', '#d9
 
 // Pontos de partida (todos ajustáveis depois). Traços: 0 = femininos, 1 = masculinos.
 export const CORPOS = {
-  curvilineo: { nome: 'Curvilíneo', genero: 0.05, peso: 0.6, musculo: 0.45, altura: -0.15, ombros: -0.1, cintura: -0.35, quadril: 0.55, barriga: 0, busto: 0.45 },
-  suave: { nome: 'Suave', genero: 0.15, peso: 0.45, musculo: 0.35, altura: -0.3, ombros: -0.2, cintura: 0, quadril: 0.15, barriga: 0.1, busto: 0.15 },
-  forte: { nome: 'Forte', genero: 0.1, peso: 0.55, musculo: 0.85, altura: 0.1, ombros: 0.25, cintura: -0.1, quadril: 0.2, barriga: -0.3, busto: 0.2 },
-  esguio: { nome: 'Esguio', genero: 0.55, peso: 0.22, musculo: 0.45, altura: 0.35, ombros: 0, cintura: -0.2, quadril: -0.2, barriga: -0.3, busto: 0 },
-  atletico: { nome: 'Atlético', genero: 0.9, peso: 0.5, musculo: 0.9, altura: 0.3, ombros: 0.45, cintura: -0.25, quadril: -0.1, barriga: -0.4, busto: 0 },
-  robusto: { nome: 'Robusto', genero: 0.95, peso: 0.85, musculo: 0.6, altura: 0.05, ombros: 0.3, cintura: 0.3, quadril: 0.2, barriga: 0.45, busto: 0 },
+  // femininos
+  curvilineo: { grupo: 'f', nome: 'Curvilíneo', genero: 0, peso: 0.6, musculo: 0.45, altura: 0, ombros: -0.1, cintura: -0.35, quadril: 0.55, barriga: 0, busto: 0.45 },
+  suave: { grupo: 'f', nome: 'Suave', genero: 0.05, peso: 0.45, musculo: 0.35, altura: -0.15, ombros: -0.2, cintura: 0, quadril: 0.15, barriga: 0.1, busto: 0.15 },
+  forte: { grupo: 'f', nome: 'Forte', genero: 0.05, peso: 0.55, musculo: 0.85, altura: 0.2, ombros: 0.25, cintura: -0.1, quadril: 0.2, barriga: -0.3, busto: 0.2 },
+  esguia: { grupo: 'f', nome: 'Esguia', genero: 0, peso: 0.2, musculo: 0.4, altura: 0.35, ombros: -0.05, cintura: -0.2, quadril: -0.1, barriga: -0.3, busto: -0.1 },
+  // masculinos
+  atletico: { grupo: 'm', nome: 'Atlético', genero: 1, peso: 0.5, musculo: 0.9, altura: 0.1, ombros: 0.45, cintura: -0.25, quadril: -0.2, barriga: -0.4, busto: 0 },
+  medio: { grupo: 'm', nome: 'Médio', genero: 1, peso: 0.5, musculo: 0.5, altura: 0, ombros: 0.1, cintura: 0, quadril: -0.1, barriga: 0, busto: 0 },
+  esguio: { grupo: 'm', nome: 'Esguio', genero: 1, peso: 0.2, musculo: 0.45, altura: 0.15, ombros: 0, cintura: -0.2, quadril: -0.25, barriga: -0.3, busto: 0 },
+  robusto: { grupo: 'm', nome: 'Robusto', genero: 1, peso: 0.85, musculo: 0.6, altura: 0, ombros: 0.3, cintura: 0.3, quadril: 0.1, barriga: 0.45, busto: 0 },
 };
+export const GRUPOS = { f: { nome: 'Feminino', inicial: 'curvilineo' }, m: { nome: 'Masculino', inicial: 'atletico' } };
 // [chave, rótulo, texto da ponta esquerda, texto da ponta direita, mínimo, máximo]
 export const AJUSTES = {
   principais: [
@@ -327,9 +332,10 @@ export async function criarProvador(container, aoProgresso) {
     return texturas.get(chaveT);
   }
 
-  const { nome: _n, ...inicial } = CORPOS.curvilineo;
+  const { nome: _n, grupo: _g, ...inicial } = CORPOS.curvilineo;
   const estado = {
     corpo: 'curvilineo',
+    grupo: 'f',
     ...inicial,
     tom: TONS_DE_PELE[3],
     roupa: CORES_DE_ROUPA[0],
@@ -357,6 +363,7 @@ export async function criarProvador(container, aoProgresso) {
     const nomesP = ['minweight', 'averageweight', 'maxweight'];
     const h = estado.altura;
     ['female', 'male'].forEach((gen, gi) => {
+      if (g[gi]) w[idxTarget[`macrodetails/${gen}-young`]] += g[gi]; // traços de gênero (base do MakeHuman é neutra)
       nomesM.forEach((mu, mi) => {
         nomesP.forEach((pe, pi) => {
           const peso = g[gi] * m[mi] * p[pi];
@@ -369,7 +376,7 @@ export async function criarProvador(container, aoProgresso) {
     });
     for (const [k, [menos, mais]] of Object.entries(meta.detalhes)) {
       let v = estado[k] || 0;
-      if (k === 'busto') v *= g[0]; // o busto acompanha os traços femininos
+      if (k === 'busto') v = v * g[0]; // busto acompanha os traços femininos
       if (v < 0) w[idxTarget[menos]] += -v;
       if (v > 0) w[idxTarget[mais]] += v;
     }
@@ -633,11 +640,15 @@ export async function criarProvador(container, aoProgresso) {
     aoMudar: null,
     atualizar(mudancas) {
       mudancas = { ...mudancas };
-      const trocaDeCorpo = !!(mudancas.corpo || mudancas._aleatorio);
+      const trocaDeCorpo = !!(mudancas.corpo || mudancas.grupo || mudancas._aleatorio);
       delete mudancas._aleatorio;
+      if (mudancas.grupo && !mudancas.corpo && !CHAVES_CORPO.some((k) => k in mudancas) && GRUPOS[mudancas.grupo]) mudancas.corpo = GRUPOS[mudancas.grupo].inicial;
+      if ('genero' in mudancas && !mudancas.corpo && !mudancas.grupo) mudancas.grupo = mudancas.genero < 0.5 ? 'f' : 'm';
       if (mudancas.corpo && CORPOS[mudancas.corpo]) {
-        const { nome, ...valores } = CORPOS[mudancas.corpo];
+        const { nome, grupo, ...valores } = CORPOS[mudancas.corpo];
         Object.assign(mudancas, valores);
+        if (grupo !== estado.grupo && !('top' in mudancas)) mudancas.top = grupo === 'f'; // corpo masculino começa sem top
+        mudancas.grupo = grupo;
       } else if (CHAVES_CORPO.some((k) => k in mudancas)) {
         mudancas.corpo = null; // ajustou à mão: sai do ponto de partida
       }
@@ -665,6 +676,8 @@ export async function criarProvador(container, aoProgresso) {
         genero: g, peso: r(0.15, 0.9), musculo: r(0.2, 0.9), altura: r(-0.8, 0.8),
         ombros: r(-0.5, 0.6), cintura: r(-0.5, 0.5), quadril: r(-0.4, 0.7), barriga: r(-0.5, 0.5), busto: r(-0.3, 0.8),
         tom: TONS_DE_PELE[Math.floor(Math.random() * TONS_DE_PELE.length)],
+        grupo: g < 0.5 ? 'f' : 'm',
+        top: g < 0.5,
         _aleatorio: true,
       });
     },

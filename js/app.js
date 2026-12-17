@@ -3,6 +3,8 @@ import { ESTILOS, COMPOSICOES, REGIOES, PERGUNTAS } from './dados.js';
 import { resultado, precisaDesempate } from './quiz.js';
 import { urlDaArte } from './artes.js';
 import { boasVindas, responder, gerarBriefing } from './agente.js';
+import { novaConversa, abertura, conversar } from './conversa.js';
+import { leituraRapida, carregarIA, leituraIA, iaPronta, resumo as resumoFotos } from './fotos.js';
 
 const $ = (s) => document.querySelector(s);
 const salvo = JSON.parse(localStorage.getItem('prototipo-tattoo') || '{}');
@@ -35,6 +37,7 @@ function ir(tela) {
   document.querySelectorAll('.tela').forEach((t) => t.classList.toggle('ativa', t.id === tela));
   document.querySelectorAll('.abas button').forEach((b) => b.classList.toggle('atual', b.dataset.ir === tela));
   if (tela === 'consultora') iniciarChat();
+  if (tela === 'conversa') iniciarConversa();
   if (tela === 'provador') abrirProvador();
   else if (app.provador && document.querySelector('#provador').dataset.visto) {
     // guarda a última vista do corpo para o briefing antes de esconder o 3D
@@ -236,6 +239,201 @@ $('#form-chat').addEventListener('submit', (e) => {
   enviarChat(i.value);
   i.value = '';
 });
+
+// ---------- conversa livre e fotos (demonstração, sem quiz) ----------
+const conv = { est: novaConversa(), iniciada: false, fotos: [], contrib: {} };
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function msgConv(quem, texto, extraHtml = '') {
+  const m = document.createElement('div');
+  m.className = 'msg ' + quem;
+  m.innerHTML = negrito(texto) + extraHtml;
+  $('#conv-mensagens').appendChild(m);
+  $('#conv-mensagens').scrollTop = 1e6;
+  return m;
+}
+
+function chipsConv(lista = []) {
+  const box = $('#conv-sugestoes');
+  box.innerHTML = '';
+  lista.forEach((s) => {
+    const b = document.createElement('button');
+    b.textContent = s;
+    b.onclick = () => enviarConv(s);
+    box.appendChild(b);
+  });
+}
+
+function iniciarConversa() {
+  if (conv.iniciada) return;
+  conv.iniciada = true;
+  const r = abertura();
+  msgConv('agente', r.texto);
+  chipsConv(r.sugestoes);
+}
+
+function recomecarConversa() {
+  conv.est = novaConversa();
+  conv.fotos = [];
+  conv.contrib = {};
+  conv.iniciada = false;
+  $('#conv-mensagens').innerHTML = '';
+  iniciarConversa();
+}
+
+// Usa o que saiu da conversa como resultado (no lugar do quiz) e no provador.
+function usarPerfilDaConversa(p) {
+  app.perfil = p;
+  app.chatIniciado = false;
+  $('#mensagens').innerHTML = '';
+  $('#previa-estilo').textContent = ESTILOS[p.principal].nome;
+  guardar();
+  if (app.desbloqueado) mostrarResultado();
+  if (app.provador) {
+    app.provador.atualizar({ estilo: p.principal, secundarios: p.secundarios, composicao: p.composicao, regiao: p.regiao });
+    sincronizarPainel();
+  }
+}
+
+function enviarConv(texto) {
+  if (!texto.trim()) return;
+  if (texto === 'Mandar mais fotos') return $('#conv-fotos').click();
+  msgConv('pessoa', texto);
+  chipsConv([]);
+  if (texto === 'Sim, analisar com IA') return setTimeout(analisarComIA, 300);
+  if (texto === 'Agora não') {
+    setTimeout(() => {
+      msgConv('agente', 'Tudo bem, fico com a leitura rápida. Se quiser, me conta mais com palavras ou manda outras fotos.');
+      chipsConv(['Qual estilo combina comigo?']);
+    }, 350);
+    return;
+  }
+  setTimeout(() => {
+    const r = conversar(texto, conv.est);
+    if (r.acao === 'recomecar') return recomecarConversa();
+    if (r.acao === 'provador') {
+      usarPerfilDaConversa(r.perfil);
+      msgConv('agente', `Abrindo o provador com uma arte de exemplo em ${ESTILOS[r.perfil.principal].curto}.`);
+      setTimeout(() => ir('provador'), 600);
+      return;
+    }
+    if (r.acao === 'resultado') {
+      usarPerfilDaConversa(r.perfil);
+      if (app.desbloqueado) {
+        mostrarResultado();
+        ir('resultado');
+      } else ir('previa');
+      return;
+    }
+    msgConv('agente', r.texto);
+    chipsConv(r.sugestoes);
+  }, 450);
+}
+
+$('#form-conv').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const i = $('#texto-conv');
+  enviarConv(i.value);
+  i.value = '';
+});
+
+function barrasHtml(nomes) {
+  return `<div class="leitura">${nomes
+    .map((n) => `<div class="linha"><span>${esc(n.nome)}</span><span class="barra-fundo"><span class="barra-cheia" style="display:block;width:${n.pct}%"></span></span><small>${n.pct}%</small></div>`)
+    .join('')}</div>`;
+}
+
+// As fotos entram na conta da conversa como mais uma pista; a leitura da IA substitui a rápida.
+function somarFotosNaConversa() {
+  const { total } = resumoFotos(conv.fotos);
+  const est = conv.est;
+  for (const [k, v] of Object.entries(conv.contrib)) est.e[k] -= v;
+  conv.contrib = {};
+  for (const [k, v] of Object.entries(total)) {
+    conv.contrib[k] = v * 10;
+    est.e[k] += v * 10;
+  }
+  est.temas.add('visual');
+  est.entendi = est.entendi.filter((x) => !x.startsWith('as fotos'));
+  const top = Object.entries(total).sort((a, b) => b[1] - a[1])[0][0];
+  est.entendi.push(`as fotos, que puxam para ${ESTILOS[top].curto}`);
+}
+
+function comparaQuiz(chave) {
+  const p = app.perfil;
+  if (!p || p.origem === 'conversa') return '';
+  return p.principal === chave
+    ? ` Bate com o seu quiz, que também deu ${ESTILOS[chave].curto}.`
+    : ` No seu quiz deu ${ESTILOS[p.principal].curto}, então vale conversar com o tatuador sobre os dois.`;
+}
+
+async function receberFotos(arquivos) {
+  const lista = [...arquivos].filter((a) => a.type.startsWith('image/')).slice(0, 6);
+  if (!lista.length) return;
+  iniciarConversa();
+  chipsConv([]);
+  let fotos;
+  try {
+    fotos = await leituraRapida(lista);
+  } catch (err) {
+    msgConv('agente', 'Não consegui abrir essas fotos. Tente outro arquivo de imagem (JPG ou PNG).');
+    return;
+  }
+  msgConv('pessoa', lista.length > 1 ? `${lista.length} fotos` : '1 foto', `<div class="fotos-msg">${fotos.map((f) => `<img src="${f.url}" alt="Foto enviada" />`).join('')}</div>`);
+  conv.fotos.push(...fotos);
+  conv.fotos = conv.fotos.slice(-12);
+  if (iaPronta()) return analisarComIA();
+  const r = resumoFotos(fotos);
+  const porFoto = fotos.map((f) => `<div class="por-foto"><img src="${f.url}" alt="" /> ${esc(f.familia)}</div>`).join('');
+  somarFotosNaConversa();
+  setTimeout(() => {
+    msgConv(
+      'agente',
+      `Leitura rápida, pelas cores e pelo traço: o que mais aparece é **${r.nomes[0].nome}**.${comparaQuiz(r.nomes[0].chave)} Quer que a IA olhe com mais calma? Ela roda aqui no aparelho e baixa um modelo de cerca de 50 MB na primeira vez (melhor no wi-fi); depois fica guardado.`,
+      barrasHtml(r.nomes) + porFoto,
+    );
+    chipsConv(['Sim, analisar com IA', 'Agora não', 'Qual estilo combina comigo?']);
+  }, 400);
+}
+
+$('#conv-fotos').addEventListener('change', (e) => {
+  receberFotos(e.target.files);
+  e.target.value = '';
+});
+
+async function analisarComIA() {
+  const fotos = conv.fotos;
+  if (!fotos.length) {
+    msgConv('agente', 'Manda uma ou mais fotos pelo botão de câmera e eu olho.');
+    return;
+  }
+  const aviso = msgConv('agente', iaPronta() ? 'Olhando suas fotos com a IA…' : 'Preparando a IA no seu aparelho…');
+  try {
+    await carregarIA((pct, mb) => {
+      aviso.innerHTML = negrito(`Baixando a IA para o seu aparelho: ${pct}% de ${mb} MB. Isso só acontece na primeira vez.`);
+    });
+    aviso.innerHTML = negrito('Olhando suas fotos com a IA…');
+    await leituraIA(fotos);
+  } catch (err) {
+    console.error(err);
+    aviso.innerHTML = negrito('Não consegui carregar a IA agora (pode ser a conexão ou o navegador). Fico com a leitura rápida, que já entrou na conta.');
+    chipsConv(['Qual estilo combina comigo?']);
+    return;
+  }
+  const r = resumoFotos(fotos);
+  somarFotosNaConversa();
+  const porFoto = fotos
+    .map((f) => {
+      const [k, v] = Object.entries(f.afinidadeIA).sort((a, b) => b[1] - a[1])[0];
+      return `<div class="por-foto"><img src="${f.url}" alt="" /> ${esc(ESTILOS[k].curto)}</div>`;
+    })
+    .join('');
+  aviso.innerHTML = negrito(
+    `Pela IA, suas fotos puxam para **${r.nomes[0].nome}**, depois ${r.nomes[1].nome} e ${r.nomes[2].nome}.${comparaQuiz(r.nomes[0].chave)} Ela confunde estilos parecidos, como tribal e cybertribal, então use como ponto de partida.`,
+  ) + barrasHtml(r.nomes) + porFoto;
+  $('#conv-mensagens').scrollTop = 1e6;
+  chipsConv(['Qual estilo combina comigo?', 'Mandar mais fotos']);
+}
 
 // ---------- briefing ----------
 const NOME_DA_PARTE = {
@@ -471,4 +669,4 @@ if (app.perfil) {
   mostrarResultado();
 }
 const inicial = location.hash.replace('#', '');
-ir(['quiz', 'resultado', 'consultora', 'provador'].includes(inicial) ? inicial : 'inicio');
+ir(['quiz', 'resultado', 'consultora', 'conversa', 'provador'].includes(inicial) ? inicial : 'inicio');

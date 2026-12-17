@@ -23,6 +23,7 @@
       </button>
       <nav class="abas" aria-label="Seções">
         <button data-ir="quiz">Quiz</button>
+        <button data-ir="conversa">Conversa</button>
         <button data-ir="resultado" data-precisa="resultado">Resultado</button>
         <button data-ir="consultora" data-precisa="resultado">Consultora</button>
         <button data-ir="provador">Provador 3D</button>
@@ -38,6 +39,7 @@
           <p class="sub">Responda 9 perguntas rápidas, desbloqueie seu resultado, converse com a consultora de estilo e veja a ideia no corpo em 3D antes de ir ao estúdio.</p>
           <div class="acoes">
             <button class="botao primario grande" data-ir="quiz">Começar o quiz</button>
+            <button class="botao" data-ir="conversa">Prefiro conversar ou mandar fotos</button>
             <button class="botao" data-ir="provador">Ir direto ao provador 3D</button>
           </div>
           <div class="vitrine" id="vitrine"></div>
@@ -120,6 +122,30 @@
             <input id="texto-chat" placeholder="Escreva sua dúvida…" autocomplete="off" />
             <button class="botao primario" type="submit">Enviar</button>
           </form>
+        </div>
+      </section>
+
+      <!-- CONVERSA LIVRE (sem quiz) -->
+      <section id="conversa" class="tela">
+        <div class="cartao chat">
+          <div class="chat-topo">
+            <div class="avatar">✦</div>
+            <div>
+              <strong>Converse do seu jeito</strong>
+              <small><span class="selo-demo">Demonstração</span> respostas roteirizadas por palavras-chave, sem IA de conversa</small>
+            </div>
+          </div>
+          <div class="mensagens" id="conv-mensagens" aria-live="polite"></div>
+          <div class="sugestoes" id="conv-sugestoes"></div>
+          <form class="entrada" id="form-conv">
+            <label class="botao foto" title="Enviar fotos de tatuagens de que você gosta">
+              <input type="file" id="conv-fotos" accept="image/*" multiple hidden />
+              <span aria-hidden="true">📷</span><span class="so-tela-grande"> Fotos</span>
+            </label>
+            <input id="texto-conv" placeholder="Conte o que você imagina…" autocomplete="off" />
+            <button class="botao primario" type="submit">Enviar</button>
+          </form>
+          <p class="nota">Fotos de tatuagens que você curte ajudam a achar o estilo. Elas são analisadas aqui no seu aparelho e não são enviadas a nenhum servidor.</p>
         </div>
       </section>
 

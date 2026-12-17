@@ -2,7 +2,7 @@
 
 Protótipo web de um app que ajuda a pessoa a descobrir o estilo e a composição de tatuagem que combinam com ela e a ver a ideia no corpo em 3D antes de ir ao estúdio.
 
-O nome é provisório. Este protótipo serve para apresentar a ideia: não tem servidor, não envia dados e a consultora é simulada.
+O nome é provisório. Este protótipo serve para apresentar a ideia: não tem servidor, não envia dados e a consultora e a conversa livre são simuladas.
 
 ## O que dá para fazer
 
@@ -11,7 +11,9 @@ O nome é provisório. Este protótipo serve para apresentar a ideia: não tem s
 3. **Resultado**: nome do perfil (ex.: "Tribal de traço forte"), afinidade com o estilo principal e dois secundários, composição sugerida (peça única, patchwork, fechamento de braço, meia manga ou projeto em etapas) e região sugerida.
 4. **Consultora de estilo**: conversa roteirizada que explica o resultado, sugere composição e região, troca de estilo, leva ao provador e monta o briefing para o tatuador. Ela orienta estilo e composição; não gera arte e não dá orientação médica.
 5. **Provador 3D**: criador de corpo com malha humana realista. Escolha entre corpo feminino e masculino, com quatro pontos de partida em cada (curvilíneo, suave, forte e esguia; atlético, médio, esguio e robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga), toque no corpo para posicionar e botão para salvar a imagem. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
-6. **Briefing**: resumo com estilo, composição, região e imagem do provador, com botão para copiar o texto.
+6. **Conversa livre (demonstração)**: para quem não quer fazer o quiz. A pessoa escreve do jeito dela ("gosto de coisas delicadas, com flores, nada colorido") e o protótipo reconhece palavras, inclusive negações, para sugerir estilo, composição e região. Depois ela pode ver no corpo 3D ou desbloquear o resultado completo, como no quiz. É um roteiro por palavras-chave, sem IA de conversa: a IA real fica para o MVP.
+7. **Estilos pelas fotos**: dentro da conversa, a pessoa envia fotos de tatuagens de que gosta. Primeiro sai uma leitura rápida (cores, preto preenchido, espessura do traço). Se ela quiser, uma IA de visão roda no próprio aparelho e diz quais estilos aparecem, comparando com o resultado do quiz quando houver. As fotos não saem do aparelho.
+8. **Briefing**: resumo com estilo, composição, região e imagem do provador, com botão para copiar o texto.
 
 Estilos incluídos: tradicional, neo-tradicional, fine line, blackwork, tribal, cybertribal, geométrico/pontilhismo, aquarela, ornamental e minimalista.
 
@@ -58,11 +60,13 @@ Observação: no plano gratuito do GitHub, o Pages só funciona em repositório 
 ## Como o código está organizado
 
 ```
-index.html          telas do app (início, quiz, prévia, resultado, consultora, provador)
+index.html          telas do app (início, quiz, prévia, resultado, consultora, conversa, provador)
 css/estilo.css      visual (tema escuro, funciona no celular)
 js/dados.js         estilos, composições, regiões e perguntas do quiz, com os pesos
 js/quiz.js          cálculo da pontuação e do resultado
 js/agente.js        consultora simulada (ponto de troca pela IA real)
+js/conversa.js      conversa livre por palavras-chave (ponto de troca pela IA real no MVP)
+js/fotos.js         leitura de estilos pelas fotos: leitura rápida e IA no navegador
 js/artes.js         artes de exemplo desenhadas por código
 js/provador3d.js    cena 3D, mistura dos ajustes do corpo, roupa, cabelo e projeção da arte
 assets/corpo/       corpo base e ajustes já compactados (gerados pelo script abaixo)
@@ -75,6 +79,8 @@ vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar
 
 - **Perguntas e pesos do quiz**: `js/dados.js`. Cada opção soma pontos em estilos (`e`), composições (`c`) e regiões (`r`); valores negativos penalizam. Não precisa mexer na lógica.
 - **Ligar uma IA de verdade na consultora**: `js/agente.js`, função `responder()`. A troca deve passar por um servidor seu, para a chave da API nunca ficar no navegador. O prompt de sistema e as ações que a consultora pode pedir (abrir no provador, gerar briefing) já estão descritos no arquivo.
+- **Palavras que a conversa reconhece**: `js/conversa.js`, lista `PISTAS`. Cada pista tem as palavras, o que a consultora diz ter entendido e os pontos por estilo, composição e região.
+- **Descrições de estilo usadas pela IA das fotos**: `js/fotos.js`, objeto `DESCRICOES` (em inglês, a língua do modelo).
 - **Pontos de partida, controles e regiões do provador**: `js/provador3d.js` (`CORPOS`, `AJUSTES` e `ALVOS`).
 - **Gerar o corpo de novo ou incluir mais ajustes**: baixe o repositório [MPFB2](https://github.com/makehumancommunity/mpfb2) e rode, com Python 3 e NumPy,
 
@@ -88,11 +94,13 @@ vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar
 
 O provador só baixa o 3D quando a pessoa abre a aba. O corpo e os ajustes somam cerca de 950 KB, além da biblioteca Three.js (cerca de 420 KB compactada pelo servidor). No celular, isso leva poucos segundos em 4G.
 
+A IA das fotos (modelo MobileCLIP, da Apple, pela biblioteca Transformers.js) só é baixada quando a pessoa toca em "Sim, analisar com IA": a biblioteca vem do jsDelivr e o modelo do Hugging Face, cerca de 50 MB na primeira vez, guardados no cache do navegador depois. Se não carregar, a conversa segue com a leitura rápida. Ela não foi treinada com tatuagens; compara cada foto com descrições de cada estilo, então acerta os estilos bem marcados e confunde os parecidos.
+
 ## Próximos passos (do plano de produto)
 
 - Poses prontas, cabelos e roupas em malha própria, mais regiões e tatuagens nos dois lados do corpo.
 - Catálogo de referências licenciadas (portfólio de tatuadores que autorizaram, flashes liberados).
-- Consultora com IA real, busca de referências e briefing em PDF.
+- Consultora e conversa livre com IA real (num servidor próprio, com a chave guardada lá), leitura de fotos com um modelo ajustado com tatuagens rotuladas, busca de referências e briefing em PDF.
 - Área do tatuador (fase 2) e app de celular, realidade aumentada e escaneamento do corpo (fase 3).
 
 ## Créditos e direitos
@@ -100,3 +108,4 @@ O provador só baixa o 3D quando a pessoa abre a aba. O corpo e os ajustes somam
 - As artes, a interface, as roupas e o cabelo pintados no corpo são originais e feitos para este protótipo; nenhum modelo, arte, ícone ou interface de jogo ou app existente foi copiado.
 - O corpo humano base e os ajustes de forma vêm do [MakeHuman](http://www.makehumancommunity.org) / [MPFB2](https://github.com/makehumancommunity/mpfb2), cujos dados são de domínio público (licença CC0 1.0). Agradecemos à comunidade MakeHuman.
 - [Three.js](https://threejs.org) é distribuído sob a licença MIT (veja `vendor/three/LICENSE`).
+- [Transformers.js](https://github.com/huggingface/transformers.js) (licença Apache 2.0) é carregado do jsDelivr, numa versão fixa, só quando a pessoa pede a IA das fotos. O modelo MobileCLIP é da Apple, na conversão publicada pelo autor do Transformers.js no Hugging Face, e é baixado direto de lá; ele não faz parte deste repositório.

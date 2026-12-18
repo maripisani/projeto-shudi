@@ -10,7 +10,11 @@ O nome é provisório. Este protótipo serve para apresentar a ideia: não tem s
 2. **Prévia e desbloqueio**: a pessoa vê o nome do estilo principal e desbloqueia o resultado completo com nome e contato, com consentimento separado para uso dos dados e para comunicações (LGPD). No protótipo nada é enviado; fica só no navegador.
 3. **Resultado**: nome do perfil (ex.: "Tribal de traço forte"), afinidade com o estilo principal e dois secundários, composição sugerida (peça única, patchwork, fechamento de braço, meia manga ou projeto em etapas) e região sugerida.
 4. **Consultora de estilo**: conversa roteirizada que explica o resultado, sugere composição e região, troca de estilo, leva ao provador e monta o briefing para o tatuador. Ela orienta estilo e composição; não gera arte e não dá orientação médica.
-5. **Provador 3D**: criador de corpo com malha humana realista. Escolha entre corpo feminino e masculino, com quatro pontos de partida em cada (curvilíneo, suave, forte e esguia; atlético, médio, esguio e robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga), toque no corpo para posicionar e botão para salvar a imagem. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
+5. **Provador 3D**: criador de corpo com malha humana realista. Escolha entre corpo feminino e masculino, com quatro pontos de partida em cada (curvilíneo, suave, forte e esguia; atlético, médio, esguio e robusto) e controles deslizantes para traços, altura, peso, musculatura, ombros, busto, cintura, quadril e barriga, além de corpo aleatório. Aba de visual com 12 tons de pele, cor do cabelo e da roupa. Iluminação de estúdio com sombras, câmera com transições suaves (frente, lado, costas, rosto e "ver tattoo"), tatuagem projetada na pele (peça única, patchwork, fechamento de braço e meia manga) e toque no corpo para posicionar. O top se ajusta sozinho quando a tatuagem vai no peito ou nas costas.
+   - **Medidas do cliente**: na aba Medidas, a pessoa digita altura, peso, peito ou busto, cintura, quadril e braço (pode deixar em branco o que não souber) e o corpo se molda a elas em cerca de um segundo. Os campos mostram, em cinza, as medidas do corpo que está na tela. As medidas vão no briefing.
+   - **Tamanho real**: a tatuagem é mostrada e ajustada em centímetros, porque o corpo está em escala real (com as medidas do cliente, na altura dele).
+   - **Imagem própria**: a pessoa anexa a imagem da tatuagem que quer, recorta e o protótipo tira o fundo pela cor da borda do recorte. Desenho em fundo claro sai limpo; foto de tatuagem na pele pede um recorte justo. A imagem não sai do aparelho.
+   - **Salvar e mandar**: monta uma imagem com a tattoo de perto, de frente e de costas, com estilo, local, tamanho e medidas, e abre o compartilhamento do celular (WhatsApp, Instagram etc.). No computador, baixa o arquivo.
 6. **Conversa livre (demonstração)**: para quem não quer fazer o quiz. A pessoa escreve do jeito dela ("gosto de coisas delicadas, com flores, nada colorido") e o protótipo reconhece palavras, inclusive negações, para sugerir estilo, composição e região. Depois ela pode ver no corpo 3D ou desbloquear o resultado completo, como no quiz. É um roteiro por palavras-chave, sem IA de conversa: a IA real fica para o MVP.
 7. **Estilos pelas fotos**: dentro da conversa, a pessoa envia fotos de tatuagens de que gosta. Primeiro sai uma leitura rápida (cores, preto preenchido, espessura do traço). Se ela quiser, uma IA de visão roda no próprio aparelho e diz quais estilos aparecem, comparando com o resultado do quiz quando houver. As fotos não saem do aparelho.
 8. **Resumo da consultora no ChatGPT**: a pessoa conversa com o GPT da consultora, que termina com um "RESUMO SHUDI" em PDF. No protótipo ela toca em "Enviar resumo (PDF)" (ou cola o texto no chat), e ele lê o PDF no próprio aparelho, mostra o que entendeu de cada campo e cruza com o quiz e as fotos para sugerir estilo, composição e região. Daí ela segue para o corpo 3D ou para o resultado completo. As instruções para colar no GPT estão em `INSTRUCOES-GPT.md`, e há um PDF de teste em `exemplos/`.
@@ -78,6 +82,9 @@ js/fotos.js         leitura de estilos pelas fotos: leitura rápida e IA no nave
 js/resumo-pdf.js    leitura do resumo da consultora no ChatGPT (PDF ou texto colado) e link do GPT
 js/artes.js         artes de exemplo desenhadas por código
 js/provador3d.js    cena 3D, mistura dos ajustes do corpo, roupa, cabelo e projeção da arte
+js/medidas.js       medidas do corpo em cm e kg e ajuste do corpo às medidas do cliente
+js/foto-arte.js     imagem própria da tatuagem: recorte e fundo removido, no aparelho
+js/compartilhar.js  "Salvar e mandar": imagem com três vistas e compartilhamento
 assets/corpo/       corpo base e ajustes já compactados (gerados pelo script abaixo)
 ferramentas/        gerar_corpo.py: gera assets/corpo a partir dos dados do MakeHuman
 js/app.js           navegação e ligação entre as telas
@@ -103,7 +110,8 @@ INSTRUCOES-GPT.md   bloco para colar nas instruções do GPT da consultora
 - **Palavras que a conversa reconhece**: `js/conversa.js`, lista `PISTAS`. Cada pista tem as palavras, o que a consultora diz ter entendido e os pontos por estilo, composição e região.
 - **Link do GPT da consultora e rótulos do resumo**: `js/resumo-pdf.js` (`LINK_CONSULTORA_GPT` e `CAMPOS`). Se mudar um rótulo no GPT, mude aqui também.
 - **Descrições de estilo usadas pela IA das fotos**: `js/fotos.js`, objeto `DESCRICOES` (em inglês, a língua do modelo).
-- **Pontos de partida, controles e regiões do provador**: `js/provador3d.js` (`CORPOS`, `AJUSTES` e `ALVOS`).
+- **Pontos de partida, controles e regiões do provador**: `js/provador3d.js` (`CORPOS`, `AJUSTES` e `ALVOS`; em `ALVOS`, `base` é o tamanho típico da arte em cada região, em metros).
+- **Como cada medida é tirada do corpo 3D e limites dos campos**: `js/medidas.js` (`medir`, `CAMPOS_MEDIDA`). O peso sai do volume do corpo vezes a densidade média do corpo humano; peito, cintura e quadril saem de cortes do tronco, como a fita métrica.
 - **Gerar o corpo de novo ou incluir mais ajustes**: baixe o repositório [MPFB2](https://github.com/makehumancommunity/mpfb2) e rode, com Python 3 e NumPy,
 
   ```

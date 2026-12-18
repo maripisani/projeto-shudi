@@ -7,6 +7,9 @@ import { novaConversa, abertura, conversar, somarPistas, sugestao, NA } from './
 import { textoDoPdf, pistasDoResumo, pareceResumo, LINK_CONSULTORA_GPT } from './resumo-pdf.js';
 import { leituraRapida, carregarIA, leituraIA, iaPronta, resumo as resumoFotos } from './fotos.js';
 import { iniciarPedidos, mostrarTatuadores } from './pedido.js';
+import { CAMPOS_MEDIDA } from './medidas.js';
+import { editarFoto } from './foto-arte.js';
+import { abrirSalvarEMandar } from './compartilhar.js';
 
 const $ = (s) => document.querySelector(s);
 const salvo = JSON.parse(localStorage.getItem('prototipo-tattoo') || '{}');
@@ -566,8 +569,10 @@ function ajustesDoProvador() {
   const aj = {
     estilo: s.estilo,
     composicao: s.composicao,
-    tamanho: `Escala ${Math.round(s.tamanho * 100)}% no provador; medida final com o tatuador`,
+    tamanho: `${app.provador.tamanhoInfo().texto} no provador (${app.provador.tamanhoInfo().rotulo}); medida final com o tatuador`,
   };
+  if (s.medidasCliente) aj.medidas = textoMedidas(s.medidasCliente);
+  if (s.foto) aj.arte = 'Imagem enviada pela pessoa';
   if (s.pontoManual) aj.regiaoTexto = `${NOME_DA_PARTE[s.pontoManual.parte] || 'Corpo'} (posição marcada no provador)`;
   else if (s.composicao === 'manga') aj.regiaoTexto = 'Braço inteiro';
   else if (s.composicao === 'meiamanga') aj.regiaoTexto = 'Antebraço inteiro';
@@ -583,6 +588,8 @@ function textoBriefing(b) {
     `Composição: ${b.composicao}`,
     `Região: ${b.regiao}`,
     `Tamanho: ${b.tamanho}`,
+    ...(b.medidas_cliente ? [`Medidas do cliente: ${b.medidas_cliente}`] : []),
+    ...(b.arte ? [`Arte: ${b.arte}`] : []),
     ...(b.referencias ? [`Referências: ${b.referencias}`] : []),
     `Observações: ${b.observacoes}`,
   ].join('\n');
@@ -597,6 +604,8 @@ function abrirBriefing() {
     ['Composição', b.composicao],
     ['Região', b.regiao],
     ['Tamanho', b.tamanho],
+    ...(b.medidas_cliente ? [['Medidas do cliente', b.medidas_cliente]] : []),
+    ...(b.arte ? [['Arte', b.arte]] : []),
     ...(b.referencias ? [['Referências', b.referencias]] : []),
     ['Observações', b.observacoes],
   ]
@@ -749,23 +758,122 @@ function montarPainel({ CORPOS, GRUPOS, TONS_DE_PELE, CORES_DE_ROUPA, CORES_DE_C
   $('#sem-cabelo').onchange = (e) => mudar({ semCabelo: e.target.checked });
   $('#com-top').onchange = (e) => mudar({ top: e.target.checked });
 
-  botoes($('#regioes'), Object.entries(REGIOES).map(([k, r]) => [k, r.nome]), (k) => mudar({ regiao: k, composicao: 'unica' }));
+  botoes($('#regioes'), Object.entries(REGIOES).map(([k, r]) => [k, r.nome]), (k) => mudar({ regiao: k, composicao: 'unica', tamanho: 1 })); // cada região começa no tamanho típico dela
   $('#sel-estilo').innerHTML = Object.entries(ESTILOS).map(([k, e]) => `<option value="${k}">${e.curto}</option>`).join('');
   $('#sel-composicao').innerHTML = ['unica', 'patchwork', 'manga', 'meiamanga']
     .map((k) => `<option value="${k}">${COMPOSICOES[k].nome}</option>`)
     .join('');
   $('#sel-estilo').onchange = (e) => pv.atualizar({ estilo: e.target.value });
-  $('#sel-composicao').onchange = (e) => mudar({ composicao: e.target.value });
-  for (const id of ['tamanho', 'giro']) {
-    $('#' + id).oninput = (e) => pv.atualizar({ [id]: parseFloat(e.target.value) });
-  }
+  $('#sel-composicao').onchange = (e) => mudar({ composicao: e.target.value, tamanho: 1 });
+  $('#giro').oninput = (e) => pv.atualizar({ giro: parseFloat(e.target.value) });
+  // tamanho real: a pessoa escolhe em centímetros
+  const mudarCm = (cm) => {
+    if (!(cm > 0)) return;
+    pv.atualizar({ tamanho: Math.min(80, Math.max(2, cm)) / pv.tamanhoInfo().base });
+    sincronizarTamanho();
+  };
+  $('#tamanho').oninput = (e) => mudarCm(parseFloat(e.target.value));
+  $('#tamanho-cm').onchange = (e) => mudarCm(parseFloat(String(e.target.value).replace(',', '.')));
   $('#outra-ref').onclick = () => pv.novaVariacao();
   $('#baixar-img').onclick = () => {
-    const a = document.createElement('a');
-    a.href = pv.capturarImagem();
-    a.download = 'minha-tattoo-3d.png';
-    a.click();
+    const b = app.perfil ? gerarBriefing(app.perfil, ajustesDoProvador()) : null;
+    const s = pv.estado;
+    const linhas = [
+      ['Estilo', s.foto ? 'Arte própria' : ESTILOS[s.estilo].nome],
+      ['Onde', b ? b.regiao : ajustesDoProvador().regiaoTexto || REGIOES[s.regiao].nome],
+      ['Tamanho', `${pv.tamanhoInfo().texto} (${pv.tamanhoInfo().rotulo})`],
+      ['Medidas do corpo', s.medidasCliente ? textoMedidas(s.medidasCliente) : null],
+    ];
+    abrirSalvarEMandar(pv, linhas, 'Olha como ficaria a minha tatuagem. Prévia feita no protótipo do Projeto Shudi.');
   };
+
+  // imagem própria da tatuagem
+  $('#foto-tattoo').onchange = async (e) => {
+    const arq = e.target.files[0];
+    e.target.value = '';
+    if (!arq) return;
+    try {
+      const canvas = await editarFoto(arq);
+      if (!canvas) return;
+      pv.usarFoto(canvas);
+      if (pv.estado.composicao === 'patchwork') pv.atualizar({ composicao: 'unica' });
+      sincronizarPainel();
+      requestAnimationFrame(() => pv.vista('tatuagem'));
+    } catch (err) {
+      $('#foto-ativa').hidden = false;
+      $('#foto-ativa').textContent = err.message || 'Não consegui abrir essa imagem.';
+    }
+  };
+  $('#tirar-foto').onclick = () => { pv.usarFoto(null); sincronizarPainel(); };
+
+  // medidas do cliente
+  $('#campos-medidas').innerHTML = CAMPOS_MEDIDA.map(([k, rotulo, un, min, max]) => `
+    <label>${rotulo}<span class="campo"><input type="number" id="med-${k}" min="${min}" max="${max}" step="${k === 'peso' ? 0.5 : 1}" inputmode="decimal" /><span>${un}</span></span></label>`).join('');
+  $('#aplicar-medidas').onclick = () => {
+    const alvos = {};
+    const fora = [];
+    for (const [k, rotulo, , min, max] of CAMPOS_MEDIDA) {
+      const v = parseFloat(String($('#med-' + k).value).replace(',', '.'));
+      if (!(v > 0)) continue;
+      if (v < min || v > max) fora.push(`${rotulo.toLowerCase()} (de ${min} a ${max})`);
+      else alvos[k] = v;
+    }
+    const res = $('#resultado-medidas');
+    if (fora.length) { res.textContent = `Confira: ${fora.join(', ')}.`; return; }
+    if (!Object.keys(alvos).length) { res.textContent = 'Digite pelo menos uma medida.'; return; }
+    const botao = $('#aplicar-medidas');
+    botao.disabled = true;
+    botao.textContent = 'Moldando…';
+    res.textContent = '';
+    setTimeout(() => {
+      const obtido = pv.ajustarMedidas(alvos);
+      botao.disabled = false;
+      botao.textContent = 'Moldar o corpo';
+      sincronizarPainel();
+      const longe = Object.keys(alvos).filter((k) => Math.abs(obtido[k] - alvos[k]) > (k === 'peso' ? 2.5 : 2));
+      res.textContent = `Corpo moldado: ${textoMedidas(obtido)}.` +
+        (longe.length ? ` Não deu para chegar exatamente em ${longe.map((k) => CAMPOS_MEDIDA.find((c) => c[0] === k)[1].toLowerCase()).join(', ')} junto com as outras medidas; ficou o mais perto possível neste modelo.` : '');
+    }, 30);
+  };
+  $('#limpar-medidas').onclick = () => {
+    for (const [k] of CAMPOS_MEDIDA) $('#med-' + k).value = '';
+    $('#resultado-medidas').textContent = '';
+  };
+  pv.aoCorpo = () => mostrarMedidasAtuais();
+  mostrarMedidasAtuais();
+}
+
+// "1,65 m · 68 kg · peito 96 cm · …" (só o que existir)
+function textoMedidas(m) {
+  const r = (v) => Math.round(v);
+  return [
+    m.altura ? `${(m.altura / 100).toFixed(2).replace('.', ',')} m` : null,
+    m.peso ? `${r(m.peso)} kg` : null,
+    m.peito ? `peito ${r(m.peito)} cm` : null,
+    m.cintura ? `cintura ${r(m.cintura)} cm` : null,
+    m.quadril ? `quadril ${r(m.quadril)} cm` : null,
+    m.braco ? `braço ${r(m.braco)} cm` : null,
+  ].filter(Boolean).join(' · ');
+}
+
+// os campos mostram, em cinza, as medidas do corpo que está na tela
+function mostrarMedidasAtuais() {
+  if (!app.provador) return;
+  const m = app.provador.medidas();
+  for (const [k] of CAMPOS_MEDIDA) {
+    const inp = $('#med-' + k);
+    if (inp) inp.placeholder = String(Math.round(m[k]));
+  }
+}
+
+function sincronizarTamanho() {
+  const info = app.provador.tamanhoInfo();
+  const r = $('#tamanho');
+  r.min = Math.max(2, Math.round(info.base * 0.4));
+  r.max = Math.round(info.base * 2.4);
+  r.value = info.cm;
+  if (document.activeElement !== $('#tamanho-cm')) $('#tamanho-cm').value = Math.round(info.cm * 2) / 2;
+  $('#tamanho-texto').textContent = `${info.texto} no corpo, em tamanho real (${info.rotulo}).`;
 }
 
 function sincronizarPainel() {
@@ -792,7 +900,13 @@ function sincronizarPainel() {
   if (s.pontoManual) marcado.textContent = `Posição marcada à mão: ${NOME_DA_PARTE[s.pontoManual.parte] || 'corpo'}. Escolha uma região para voltar ao automático.`;
   $('#sel-estilo').value = s.estilo;
   $('#sel-composicao').value = ['unica', 'patchwork', 'manga', 'meiamanga'].includes(s.composicao) ? s.composicao : 'unica';
-  for (const id of ['tamanho', 'giro']) $('#' + id).value = s[id];
+  $('#giro').value = s.giro;
+  sincronizarTamanho();
+  $('#tirar-foto').hidden = !s.foto;
+  $('#foto-ativa').hidden = !s.foto;
+  if (s.foto) $('#foto-ativa').textContent = 'Sua imagem está no corpo. Ela fica só no seu aparelho.';
+  $('#rotulo-foto-tattoo').firstChild.textContent = s.foto ? 'Trocar a imagem ' : 'Usar uma imagem minha ';
+  $('#sel-estilo').disabled = !!s.foto;
 }
 
 // ---------- partida ----------

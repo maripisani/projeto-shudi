@@ -183,9 +183,10 @@
           <aside class="painel">
             <div class="guias" role="tablist">
               <button role="tab" data-guia="g-corpo" class="atual">Corpo</button>
+              <button role="tab" data-guia="g-medidas">Medidas</button>
               <button role="tab" data-guia="g-detalhes">Detalhes</button>
               <button role="tab" data-guia="g-visual">Visual</button>
-              <button role="tab" data-guia="g-tattoo">Tatuagem</button>
+              <button role="tab" data-guia="g-tattoo">Tattoo</button>
             </div>
 
             <div class="guia ativa" id="g-corpo">
@@ -194,6 +195,20 @@
               <div class="grupo-botoes" id="corpos"></div>
               <div class="controles" id="ajustes-principais"></div>
               <button class="botao" id="aleatorio">Corpo aleatório</button>
+            </div>
+
+            <div class="guia" id="g-medidas">
+              <p class="nota">Digite as medidas do cliente e o corpo se molda a elas. Pode deixar em branco o que não souber.</p>
+              <div class="campos-medidas" id="campos-medidas"></div>
+              <div class="acoes coluna">
+                <button class="botao primario" id="aplicar-medidas">Moldar o corpo</button>
+                <button class="botao" id="limpar-medidas">Limpar campos</button>
+              </div>
+              <p class="nota resultado-medidas" id="resultado-medidas" aria-live="polite"></p>
+              <details class="como-medir">
+                <summary>Como medir</summary>
+                <p class="nota">Fita métrica justa, sem apertar. Peito ou busto: na parte mais cheia, por baixo das axilas. Cintura: na parte mais fina. Quadril: na parte mais larga do bumbum. Braço: no meio, entre o ombro e o cotovelo, relaxado.</p>
+              </details>
             </div>
 
             <div class="guia" id="g-detalhes">
@@ -219,11 +234,22 @@
               <div class="rotulo">Região</div>
               <div class="grupo-botoes pequeno" id="regioes"></div>
               <p class="nota" id="ponto-marcado" hidden></p>
-              <label>Tamanho <input type="range" id="tamanho" min="0.5" max="1.8" step="0.01" value="1" /></label>
+              <div class="tamanho-real">
+                <label for="tamanho-cm">Tamanho real</label>
+                <div class="tamanho-linha">
+                  <input type="range" id="tamanho" min="5" max="30" step="0.5" value="13" aria-label="Tamanho real em centímetros" />
+                  <input type="number" id="tamanho-cm" min="2" max="80" step="0.5" inputmode="decimal" /> <span>cm</span>
+                </div>
+                <p class="nota" id="tamanho-texto"></p>
+              </div>
+              <div class="rotulo">Sua imagem</div>
+              <label class="botao" id="rotulo-foto-tattoo">Usar uma imagem minha <input type="file" id="foto-tattoo" accept="image/*" hidden /></label>
+              <button class="botao" id="tirar-foto" hidden>Voltar às artes de exemplo</button>
+              <p class="nota" id="foto-ativa" hidden>Sua imagem está no corpo. A imagem fica só no seu aparelho.</p>
               <label>Girar arte <input type="range" id="giro" min="-3.14" max="3.14" step="0.01" value="0" /></label>
               <div class="acoes coluna">
                 <button class="botao" id="outra-ref">Outra referência</button>
-                <button class="botao" id="baixar-img">Salvar imagem</button>
+                <button class="botao primario" id="baixar-img">Salvar e mandar</button>
               </div>
               <p class="nota">As artes são exemplos gerados pelo protótipo. No app real, as referências vêm de tatuadores que autorizaram o uso.</p>
             </div>

@@ -116,6 +116,8 @@ export function gerarBriefing(perfil, ajustes = {}) {
     composicao: COMPOSICOES[ajustes.composicao || perfil.composicao].nome,
     regiao: ajustes.regiaoTexto || REGIOES[ajustes.regiao || perfil.regiao].nome,
     tamanho: perfil.tamanho ? perfil.tamanho + (ajustes.tamanho ? ` (${ajustes.tamanho})` : '') : ajustes.tamanho || 'a definir com o tatuador',
+    ...(ajustes.medidas ? { medidas_cliente: ajustes.medidas } : {}),
+    ...(ajustes.arte ? { arte: ajustes.arte } : {}),
     ...(perfil.referencias ? { referencias: perfil.referencias } : {}),
     observacoes: 'Referência de exemplo gerada no protótipo; a arte final é criação do tatuador.',
   };

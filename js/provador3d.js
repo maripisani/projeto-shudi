@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { desenharArte } from './artes.js';
+import { pesosDoCorpo, calcularPosicoes, prepararMedidor, medir, ajustarAsMedidas } from './medidas.js';
 
 export const TONS_DE_PELE = [
   '#f6e0d2', '#efcfb6', '#e6bd9b', '#d8a780', '#c99067', '#b77b51',
@@ -236,6 +237,8 @@ export async function criarProvador(container, aoProgresso) {
   }
   const P = meta.projecao; // (targets x K)
   const idxTarget = Object.fromEntries(meta.targets.map((n, i) => [n, i]));
+  const dadosCorpo = { meta, idxTarget, base, morfos, K, L, P, N };
+  const medidor = prepararMedidor(base, indices, meta.grupos.body[0] + meta.grupos.body[1], meta.juntas, SEGMENTOS, N);
 
   // ---------- cena ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -320,10 +323,13 @@ export async function criarProvador(container, aoProgresso) {
   const decals = new THREE.Group();
   cena.add(decals);
   const texturas = new Map();
+  // imagem que a pessoa anexou (já recortada e sem fundo); nunca sai do aparelho
+  const FOTO = '__foto';
+  let fotoCanvas = null;
   function textura(estilo, variacao, repetir = false) {
-    const chaveT = `${estilo}-${variacao}-${repetir}`;
+    const chaveT = estilo === FOTO ? `${FOTO}-${repetir}` : `${estilo}-${variacao}-${repetir}`;
     if (!texturas.has(chaveT)) {
-      const t = new THREE.CanvasTexture(desenharArte(estilo, variacao));
+      const t = new THREE.CanvasTexture(estilo === FOTO ? fotoCanvas : desenharArte(estilo, variacao));
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
       if (repetir) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -348,60 +354,16 @@ export async function criarProvador(container, aoProgresso) {
     regiao: 'antebraco',
     tamanho: 1,
     giro: 0,
+    escala: 1, // ajuste fino da altura quando a pessoa digita as medidas
+    medidasCliente: null, // medidas digitadas (cm e kg), para o briefing
+    foto: false, // usar a imagem que a pessoa anexou no lugar da arte de exemplo
     variacao: 1,
     pontoManual: null, // { parte, ponto, normal } quando a pessoa toca no corpo
   };
 
   // ---------- morfos (mesma lógica de mistura do MakeHuman) ----------
-  function pesosTargets() {
-    const w = new Float32Array(meta.targets.length);
-    const tres = (v) => (v < 0.5 ? [1 - 2 * v, 2 * v, 0] : [0, 2 - 2 * v, 2 * v - 1]);
-    const g = [1 - estado.genero, estado.genero];
-    const m = tres(estado.musculo);
-    const p = tres(estado.peso);
-    const nomesM = ['minmuscle', 'averagemuscle', 'maxmuscle'];
-    const nomesP = ['minweight', 'averageweight', 'maxweight'];
-    const h = estado.altura;
-    ['female', 'male'].forEach((gen, gi) => {
-      if (g[gi]) w[idxTarget[`macrodetails/${gen}-young`]] += g[gi]; // traços de gênero (base do MakeHuman é neutra)
-      nomesM.forEach((mu, mi) => {
-        nomesP.forEach((pe, pi) => {
-          const peso = g[gi] * m[mi] * p[pi];
-          if (!peso) return;
-          w[idxTarget[`macrodetails/universal-${gen}-young-${mu}-${pe}`]] += peso;
-          if (h < 0) w[idxTarget[`macrodetails/height/${gen}-young-${mu}-${pe}-minheight`]] += peso * -h;
-          if (h > 0) w[idxTarget[`macrodetails/height/${gen}-young-${mu}-${pe}-maxheight`]] += peso * h;
-        });
-      });
-    });
-    for (const [k, [menos, mais]] of Object.entries(meta.detalhes)) {
-      let v = estado[k] || 0;
-      if (k === 'busto') v = v * g[0]; // busto acompanha os traços femininos
-      if (v < 0) w[idxTarget[menos]] += -v;
-      if (v > 0) w[idxTarget[mais]] += v;
-    }
-    return w;
-  }
-
   function aplicarMorfos() {
-    const w = pesosTargets();
-    const c = new Float32Array(K);
-    for (let t = 0; t < w.length; t++) {
-      if (!w[t]) continue;
-      const linha = P[t];
-      for (let k = 0; k < K; k++) c[k] += w[t] * linha[k];
-    }
-    posicoes.set(base);
-    for (let k = 0; k < K; k++) {
-      const ck = c[k];
-      if (Math.abs(ck) < 1e-6) continue;
-      const off = k * L;
-      for (let i = 0; i < L; i++) posicoes[i] += ck * morfos[off + i];
-    }
-    // pés no chão
-    let minY = Infinity;
-    for (let i = 1; i < N * 3; i += 3) if (posicoes[i] < minY) minY = posicoes[i];
-    for (let i = 1; i < N * 3; i += 3) posicoes[i] -= minY;
+    calcularPosicoes(dadosCorpo, estado, posicoes); // morfos, pés no chão e escala (medidas do cliente)
     geo.attributes.position.needsUpdate = true;
     const u = pele.userData.u;
     const yj = (n) => posicoes[meta.juntas[n] * 3 + 1];
@@ -440,11 +402,12 @@ export async function criarProvador(container, aoProgresso) {
   let tamanhoAtual = 0.14;
   function colar(alvo, estilo, variacao, tamanho, profundidade, giroExtra = 0) {
     if (!alvo) return;
+    const [largura, altura] = Array.isArray(tamanho) ? tamanho : [tamanho, tamanho];
     const ajudante = new THREE.Object3D();
     ajudante.position.copy(alvo.ponto);
     ajudante.lookAt(alvo.ponto.clone().add(alvo.normal));
     ajudante.rotateZ(estado.giro + giroExtra);
-    const g = new DecalGeometry(corpo, alvo.ponto, ajudante.rotation, new THREE.Vector3(tamanho, tamanho, profundidade));
+    const g = new DecalGeometry(corpo, alvo.ponto, ajudante.rotation, new THREE.Vector3(largura, altura, profundidade));
     const m = new THREE.MeshPhysicalMaterial({
       map: textura(estilo, variacao),
       transparent: true,
@@ -469,12 +432,28 @@ export async function criarProvador(container, aoProgresso) {
     }
   }
 
+  // tamanho da arte em metros: lado maior = t; a imagem anexada mantém a proporção dela
+  function medidasDaArte(estilo, t) {
+    if (estilo !== FOTO) return [t, t];
+    const r = fotoCanvas.width / fotoCanvas.height;
+    return r >= 1 ? [t, t / r] : [t * r, t];
+  }
+  // tamanho de referência (escala 1) da composição atual, em cm, e o que ele mede
+  function tamanhoBase() {
+    const comp = estado.composicao;
+    if (comp === 'manga' || comp === 'meiamanga') return { cm: 12, rotulo: 'altura de cada repetição' };
+    if (comp === 'patchwork') return { cm: 10, rotulo: 'peça do antebraço; as outras acompanham' };
+    if (estado.pontoManual) return { cm: estado.pontoManual.parte === 'tronco' ? 20 : 13, rotulo: 'lado maior da arte' };
+    return { cm: ALVOS[estado.regiao].base * 100, rotulo: 'lado maior da arte' };
+  }
+
   function aplicarTatuagens() {
     limparDecals();
     const u = pele.userData.u;
     const s = estado.tamanho;
     const v = estado.variacao;
     const comp = estado.composicao;
+    const arte = estado.foto && fotoCanvas ? FOTO : estado.estilo;
     u.mangaAtiva.value = 0;
     ultimoAlvo = null;
 
@@ -484,12 +463,12 @@ export async function criarProvador(container, aoProgresso) {
       u.mangaAtiva.value = 1;
       u.mangaInicio.value = comp === 'manga' ? c1 * 0.12 + 0.01 : c1 + 0.015;
       u.mangaFim.value = c1 + c2 * 0.93;
-      u.mangaArte.value = textura(estado.estilo, v, true);
+      u.mangaArte.value = textura(arte, v, true);
       u.mangaRepeticao.value.set(Math.max(2, Math.round(3 / s)), 1 / (0.12 * s));
       u.mangaGiro.value = estado.giro;
       ultimoAlvo = alvoDaRegiao(comp === 'manga' ? 'braco' : 'antebraco');
     } else if (comp === 'patchwork') {
-      colar(alvoDaRegiao('antebraco'), estado.estilo, v, 0.1 * s, 0.08);
+      colar(alvoDaRegiao('antebraco'), arte, v, medidasDaArte(arte, 0.1 * s), 0.08);
       colar(pontoNaPele(junta('joint-r-shoulder').lerp(junta('joint-r-elbow'), 0.55), [-1, 0, 0.4]), estado.secundarios[0] || estado.estilo, v + 1, 0.09 * s, 0.08);
       colar(pontoNaPele(junta('joint-r-elbow').lerp(junta('joint-r-hand'), 0.75), [-1, 0, 0.2]), estado.secundarios[1] || estado.estilo, v + 2, 0.065 * s, 0.06);
       colar(alvoDaRegiao('coxa'), estado.estilo, v + 3, 0.12 * s, 0.1);
@@ -505,7 +484,7 @@ export async function criarProvador(container, aoProgresso) {
         alvo = alvoDaRegiao(estado.regiao);
         tamBase = ALVOS[estado.regiao].base;
       }
-      colar(alvo, estado.estilo, v, tamBase * s, tamBase * 0.8);
+      colar(alvo, arte, v, medidasDaArte(arte, tamBase * s), tamBase * 0.8);
       ultimoAlvo = alvo;
       tamanhoAtual = tamBase * s;
     }
@@ -533,6 +512,9 @@ export async function criarProvador(container, aoProgresso) {
     };
   }
   function enquadrar(vista) {
+    irPara(...calcularVista(vista));
+  }
+  function calcularVista(vista) {
     const box = geo.boundingBox;
     const alturaCorpo = box.max.y - box.min.y;
     const meio = alturaCorpo * 0.53;
@@ -540,17 +522,15 @@ export async function criarProvador(container, aoProgresso) {
     if (vista === 'tatuagem' && ultimoAlvo) {
       const alvo = ultimoAlvo.ponto.clone();
       const dir = ultimoAlvo.normal.clone().setY(ultimoAlvo.normal.y * 0.5 + 0.12).normalize();
-      irPara(alvo.clone().addScaledVector(dir, 0.95), alvo);
-      return;
+      return [alvo.clone().addScaledVector(dir, 0.95), alvo];
     }
     if (vista === 'rosto') {
       const cab = junta('joint-head');
-      irPara(new THREE.Vector3(0.12, cab.y + 0.02, 0.85), new THREE.Vector3(0, cab.y - 0.02, 0));
-      return;
+      return [new THREE.Vector3(0.12, cab.y + 0.02, 0.85), new THREE.Vector3(0, cab.y - 0.02, 0)];
     }
     const pos = { frente: [0.35, 0.62, 1], costas: [-0.35, 0.62, -1], lado: [-1, 0.6, 0.25] }[vista] || [0.35, 0.62, 1];
     const v = new THREE.Vector3(pos[0], 0, pos[2]).normalize().multiplyScalar(dist);
-    irPara(new THREE.Vector3(v.x, alturaCorpo * pos[1], v.z), new THREE.Vector3(0, meio, 0));
+    return [new THREE.Vector3(v.x, alturaCorpo * pos[1], v.z), new THREE.Vector3(0, meio, 0)];
   }
 
   // ---------- toque no corpo para posicionar ----------
@@ -624,6 +604,7 @@ export async function criarProvador(container, aoProgresso) {
       aplicarTatuagens();
       if (reenquadrar) enquadrar('frente');
       reenquadrar = false;
+      api.aoCorpo && api.aoCorpo(estado);
     });
   }
 
@@ -634,7 +615,7 @@ export async function criarProvador(container, aoProgresso) {
   controles.target.copy(animacao.alvoPara);
   animacao = null;
 
-  const CHAVES_CORPO = ['genero', 'peso', 'musculo', 'altura', ...AJUSTES.detalhes.map((d) => d[0])];
+  const CHAVES_CORPO = ['genero', 'peso', 'musculo', 'altura', 'escala', ...AJUSTES.detalhes.map((d) => d[0])];
   const api = {
     estado,
     aoMudar: null,
@@ -644,6 +625,11 @@ export async function criarProvador(container, aoProgresso) {
       delete mudancas._aleatorio;
       if (mudancas.grupo && !mudancas.corpo && !CHAVES_CORPO.some((k) => k in mudancas) && GRUPOS[mudancas.grupo]) mudancas.corpo = GRUPOS[mudancas.grupo].inicial;
       if ('genero' in mudancas && !mudancas.corpo && !mudancas.grupo) mudancas.grupo = mudancas.genero < 0.5 ? 'f' : 'm';
+      // escolher outro corpo ou mexer na altura à mão desfaz o ajuste pelas medidas
+      if ((trocaDeCorpo || 'altura' in mudancas) && !('escala' in mudancas)) {
+        mudancas.escala = 1;
+        mudancas.medidasCliente = null;
+      }
       if (mudancas.corpo && CORPOS[mudancas.corpo]) {
         const { nome, grupo, ...valores } = CORPOS[mudancas.corpo];
         Object.assign(mudancas, valores);
@@ -682,6 +668,68 @@ export async function criarProvador(container, aoProgresso) {
       });
     },
     vista: enquadrar,
+    // medidas do corpo na tela, em cm e kg
+    medidas: () => medir(medidor, posicoes),
+    // molda o corpo às medidas do cliente (campos vazios ficam livres); devolve as medidas obtidas
+    ajustarMedidas(alvos) {
+      const limpos = Object.fromEntries(Object.entries(alvos).filter(([, v]) => v > 0));
+      const inicio = Object.fromEntries(CHAVES_CORPO.map((k) => [k, estado[k]]));
+      const { valores } = ajustarAsMedidas(dadosCorpo, medidor, inicio, limpos);
+      delete valores.genero;
+      api.atualizar({ ...valores, medidasCliente: Object.keys(limpos).length ? limpos : null });
+      aplicarMorfos(); // já, para medir o resultado sem esperar o próximo quadro
+      aplicarTatuagens();
+      return medir(medidor, posicoes);
+    },
+    // tamanho real da arte no corpo
+    tamanhoInfo() {
+      const b = tamanhoBase();
+      const cm = b.cm * estado.tamanho;
+      const arte = estado.foto && fotoCanvas ? FOTO : estado.estilo;
+      const [w, h] = estado.composicao === 'unica' || estado.composicao === 'patchwork' ? medidasDaArte(arte, cm) : [cm, cm];
+      const r = (x) => (Math.round(x * 2) / 2).toLocaleString('pt-BR');
+      const texto = w === h ? `${r(cm)} cm` : `${r(w)} × ${r(h)} cm`;
+      return { base: b.cm, cm, rotulo: b.rotulo, texto };
+    },
+    // imagem que a pessoa anexou (canvas já tratado) ou null para voltar às artes de exemplo
+    usarFoto(canvas) {
+      for (const [k, t] of texturas) if (k.startsWith(FOTO)) { t.dispose(); texturas.delete(k); }
+      fotoCanvas = canvas || null;
+      estado.foto = !!canvas;
+      aplicarTatuagens();
+    },
+    temFoto: () => !!fotoCanvas,
+    // fotos do corpo em vistas fixas (para salvar e mandar), sem mexer na câmera da pessoa
+    capturarVistas(vistas, largura = 720, altura = 960) {
+      const antes = { pos: camera.position.clone(), alvo: controles.target.clone(), aspect: camera.aspect, ratio: renderer.getPixelRatio() };
+      const tam = renderer.getSize(new THREE.Vector2());
+      animacao = null;
+      renderer.setPixelRatio(1);
+      renderer.setSize(largura, altura, false);
+      camera.aspect = largura / altura;
+      camera.updateProjectionMatrix();
+      const imagens = vistas.map((vista) => {
+        const [pos, alvo] = calcularVista(vista);
+        camera.position.copy(pos);
+        controles.target.copy(alvo);
+        camera.lookAt(alvo);
+        renderer.render(cena, camera);
+        const c = document.createElement('canvas');
+        c.width = largura;
+        c.height = altura;
+        c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+        return c;
+      });
+      renderer.setPixelRatio(antes.ratio);
+      renderer.setSize(tam.x, tam.y, false);
+      camera.aspect = antes.aspect;
+      camera.updateProjectionMatrix();
+      camera.position.copy(antes.pos);
+      controles.target.copy(antes.alvo);
+      controles.update();
+      renderer.render(cena, camera);
+      return imagens;
+    },
     novaVariacao() {
       estado.variacao += 1;
       aplicarTatuagens();

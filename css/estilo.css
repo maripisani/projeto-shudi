@@ -128,7 +128,7 @@ input[type='range'] { accent-color: var(--destaque); width: 100%; }
 .tons { display: flex; gap: 0.35rem; flex-wrap: wrap; }
 .tons button { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
 .tons button.atual { border-color: var(--texto); box-shadow: 0 0 0 2px var(--destaque); }
-.guias { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 12px; padding: 0.25rem; position: sticky; top: -1rem; z-index: 1; }
+.guias { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 12px; padding: 0.25rem; position: sticky; top: -1rem; z-index: 1; }
 .guias button { border: 0; background: transparent; color: var(--texto-2); padding: 0.5rem 0.2rem; border-radius: 9px; cursor: pointer; font-size: 0.85rem; }
 .guias button.atual { background: var(--cartao); color: var(--texto); box-shadow: inset 0 -2px 0 var(--destaque); }
 .guia { display: none; flex-direction: column; gap: 0.6rem; padding-top: 0.4rem; }
@@ -278,4 +278,31 @@ dialog .cartao { max-height: 90vh; overflow-y: auto; }
   .linha-campos { grid-template-columns: 1fr; }
   .abas-painel button { font-size: 0.85rem; padding: 0.5rem 0.2rem; }
   .tatuador header .botao { width: 100%; }
+}
+
+/* provador: medidas do cliente, tamanho real, imagem própria, salvar e mandar */
+.guias { grid-template-columns: repeat(5, auto); }
+.guias button { min-width: 0; font-size: 0.8rem; padding: 0.5rem 0.25rem; white-space: nowrap; }
+.campos-medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+.campos-medidas label { display: grid; gap: 0.2rem; font-size: 0.82rem; color: var(--texto-2); }
+.campos-medidas .campo { display: flex; align-items: center; gap: 0.3rem; }
+.campos-medidas input, .tamanho-linha input[type='number'] { width: 100%; min-width: 0; background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 10px; padding: 0.5rem; color: var(--texto); font-size: 1rem; }
+.campos-medidas .campo span { color: var(--texto-2); font-size: 0.8rem; }
+.resultado-medidas:empty { display: none; }
+.resultado-medidas { background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 10px; padding: 0.6rem 0.7rem; line-height: 1.45; }
+.como-medir summary { cursor: pointer; font-size: 0.85rem; color: var(--texto-2); }
+.tamanho-real { display: grid; gap: 0.3rem; font-size: 0.88rem; color: var(--texto-2); }
+.tamanho-linha { display: flex; align-items: center; gap: 0.5rem; }
+.tamanho-linha input[type='range'] { flex: 1; }
+.tamanho-linha input[type='number'] { width: 4.6rem; flex: none; }
+#rotulo-foto-tattoo { text-align: center; }
+.editor-foto .editor-area { margin-top: 0.6rem; background: #000; border-radius: 10px; overflow: hidden; display: flex; justify-content: center; }
+.editor-foto #ef-original { max-width: 100%; max-height: 36vh; object-fit: contain; touch-action: none; cursor: crosshair; display: block; }
+.ef-previa-caixa { display: flex; justify-content: center; padding: 0.6rem; border-radius: 10px; background-color: #ddd; background-image: linear-gradient(45deg, #bbb 25%, transparent 25%, transparent 75%, #bbb 75%), linear-gradient(45deg, #bbb 25%, transparent 25%, transparent 75%, #bbb 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.ef-previa-caixa canvas { max-width: 100%; max-height: 18vh; object-fit: contain; display: block; }
+.editor-foto h2 { margin: 0; }
+.editor-foto .acoes { margin-top: 0.8rem; }
+.sm-imagem { width: 100%; border-radius: 10px; margin-top: 0.6rem; display: block; }
+@media (max-width: 420px) {
+  .guias button { font-size: 0.76rem; padding: 0.5rem 0.1rem; }
 }

@@ -10,5 +10,5 @@
 //
 // NUNCA cole aqui a chave secreta (Secret key / service_role).
 
-export const SUPABASE_URL = '';
-export const SUPABASE_CHAVE_PUBLICA = '';
+export const SUPABASE_URL = 'https://unmxgaykmsxjsbqlcwpi.supabase.co';
+export const SUPABASE_CHAVE_PUBLICA = 'sb_publishable_3A59gMsdzVnY-T2SzZgfLQ_hMhMECVG';

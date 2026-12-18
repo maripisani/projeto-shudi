@@ -6,6 +6,7 @@ import { boasVindas, responder, gerarBriefing } from './agente.js';
 import { novaConversa, abertura, conversar, somarPistas, sugestao, NA } from './conversa.js';
 import { textoDoPdf, pistasDoResumo, pareceResumo, LINK_CONSULTORA_GPT } from './resumo-pdf.js';
 import { leituraRapida, carregarIA, leituraIA, iaPronta, resumo as resumoFotos } from './fotos.js';
+import { iniciarPedidos, mostrarTatuadores } from './pedido.js';
 
 const $ = (s) => document.querySelector(s);
 const salvo = JSON.parse(localStorage.getItem('prototipo-tattoo') || '{}');
@@ -42,6 +43,7 @@ function ir(tela) {
   if (tela === 'consultora') iniciarChat();
   if (tela === 'conversa') iniciarConversa();
   if (tela === 'provador') abrirProvador();
+  if (tela === 'tatuadores') mostrarTatuadores();
   else if (app.provador && document.querySelector('#provador').dataset.visto) {
     // guarda a última vista do corpo para o briefing antes de esconder o 3D
     app.ultimaImagem = app.provador.capturarImagem();
@@ -618,6 +620,20 @@ function abrirBriefing() {
   $('#briefing').showModal();
 }
 $('#abrir-briefing').onclick = abrirBriefing;
+$('#briefing-para-tatuador').onclick = () => {
+  $('#briefing').close();
+  ir('tatuadores');
+};
+
+// O briefing que vai junto quando a pessoa manda o pedido a um tatuador.
+function briefingAtual() {
+  if (!app.perfil) return null;
+  const aj = ajustesDoProvador();
+  const b = gerarBriefing(app.perfil, aj);
+  const imagem = $('#provador').classList.contains('ativa') && app.provador ? app.provador.capturarImagem() : app.ultimaImagem || null;
+  return { b, chave: aj.estilo || app.perfil.principal, imagem };
+}
+iniciarPedidos({ briefing: briefingAtual, nome: () => app.nome, ir });
 
 // ---------- provador 3D ----------
 let promessaProvador = null;
@@ -787,4 +803,4 @@ if (app.perfil) {
   mostrarResultado();
 }
 const inicial = location.hash.replace('#', '');
-ir(['quiz', 'resultado', 'consultora', 'conversa', 'provador'].includes(inicial) ? inicial : 'inicio');
+ir(['quiz', 'resultado', 'consultora', 'conversa', 'provador', 'tatuadores'].includes(inicial) ? inicial : 'inicio');

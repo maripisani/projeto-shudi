@@ -27,6 +27,7 @@
         <button data-ir="resultado" data-precisa="resultado">Resultado</button>
         <button data-ir="consultora" data-precisa="resultado">Consultora</button>
         <button data-ir="provador">Provador 3D</button>
+        <button data-ir="tatuadores">Tatuadores</button>
       </nav>
     </header>
 
@@ -42,8 +43,10 @@
             <button class="botao" data-ir="conversa">Prefiro conversar ou mandar fotos</button>
             <button class="botao" data-pdf>Já conversei com a consultora no ChatGPT</button>
             <button class="botao" data-ir="provador">Ir direto ao provador 3D</button>
+            <button class="botao" data-ir="tatuadores">Ver tatuadores</button>
           </div>
           <div class="vitrine" id="vitrine"></div>
+          <p class="rodape-inicio"><a href="tatuador.html">Sou tatuador: entrar na área restrita</a></p>
         </div>
       </section>
 
@@ -227,7 +230,37 @@
           </aside>
         </div>
       </section>
+      <!-- TATUADORES (cliente escolhe para quem mandar o pedido) -->
+      <section id="tatuadores" class="tela">
+        <div class="cartao largo">
+          <p class="selo">Tatuadores</p>
+          <h2>Escolha quem vai receber seu pedido</h2>
+          <p class="nota" id="tat-modo"></p>
+          <label class="filtro-estilo">Estilo <select id="tat-filtro"></select></label>
+          <div class="lista-tatuadores" id="tat-lista"></div>
+          <p class="nota"><a href="tatuador.html">É tatuador? Entre na área restrita</a></p>
+        </div>
+      </section>
     </main>
+
+    <!-- ENVIAR PEDIDO -->
+    <dialog id="d-enviar-pedido">
+      <form id="form-pedido" class="cartao formulario">
+        <h2>Pedido para <span id="pedido-para"></span></h2>
+        <dl id="pedido-resumo" class="resumo-pedido"></dl>
+        <p class="nota" id="pedido-sem-briefing" hidden>Você ainda não fez o quiz nem a conversa, então o pedido vai só com a sua mensagem.</p>
+        <label>Seu nome <input name="nome" required maxlength="80" autocomplete="given-name" /></label>
+        <label>E-mail ou WhatsApp para o tatuador te responder <input name="contato" required minlength="5" maxlength="120" /></label>
+        <label>Mensagem (opcional) <textarea name="mensagem" maxlength="1500" rows="3" placeholder="Ideia, datas, tatuagem que quer cobrir…"></textarea></label>
+        <label class="check" id="linha-imagem"><input type="checkbox" name="imagem" /> Enviar junto a imagem do provador 3D</label>
+        <label class="check"><input type="checkbox" name="consentimento" required /> Autorizo enviar meu nome, meu contato e este briefing ao tatuador escolhido, para ele responder ao meu pedido.</label>
+        <p class="aviso" id="aviso-envio" role="status" aria-live="polite"></p>
+        <div class="acoes">
+          <button class="botao primario" type="submit">Enviar pedido</button>
+          <button class="botao" type="button" id="cancelar-pedido">Fechar</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- BRIEFING -->
     <dialog id="briefing">
@@ -236,7 +269,8 @@
         <img id="briefing-img" alt="Vista do provador 3D" />
         <dl id="briefing-dados"></dl>
         <div class="acoes">
-          <button class="botao primario" type="button" id="copiar-briefing">Copiar texto</button>
+          <button class="botao primario" type="button" id="briefing-para-tatuador">Enviar a um tatuador</button>
+          <button class="botao" type="button" id="copiar-briefing">Copiar texto</button>
           <button class="botao">Fechar</button>
         </div>
       </form>

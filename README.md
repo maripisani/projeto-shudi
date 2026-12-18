@@ -18,6 +18,13 @@ O nome é provisório. Este protótipo serve para apresentar a ideia: não tem s
 
 Estilos incluídos: tradicional, neo-tradicional, fine line, blackwork, tribal, cybertribal, geométrico/pontilhismo, aquarela, ornamental e minimalista.
 
+## Área do tatuador e pedidos
+
+- **Para o cliente:** a aba **Tatuadores** (e o botão "Enviar a um tatuador" no briefing) lista os tatuadores aprovados com o portfólio. A pessoa escolhe um, deixa nome e contato, marca o consentimento e manda o briefing, com a imagem do provador 3D se quiser.
+- **Para o tatuador:** `tatuador.html` é a área restrita, com login. Lá ele recebe e analisa os pedidos (situação, anotações, aviso se o estilo pedido está entre os dele, botões de WhatsApp e e-mail para responder), sobe e apaga artes do portfólio e edita o perfil.
+- **Onde os dados ficam:** no [Supabase](https://supabase.com) (plano gratuito), com regras no banco para que cada tatuador veja só os próprios pedidos e ninguém de fora leia pedido nenhum. O passo a passo para ligar está em [`supabase/PASSO-A-PASSO.md`](supabase/PASSO-A-PASSO.md) e o banco em [`supabase/esquema.sql`](supabase/esquema.sql).
+- **Sem configurar:** enquanto `js/config.js` estiver vazio, tudo roda em modo demonstração, guardado só no navegador. Dá para criar um perfil na área do tatuador, mandar um pedido para ele pela aba Tatuadores e ver o pedido chegar no painel, no mesmo aparelho.
+
 ## Como abrir no seu computador
 
 O navegador não abre este tipo de página direto do arquivo, então é preciso um servidor local simples. Escolha um dos jeitos:
@@ -74,6 +81,15 @@ js/provador3d.js    cena 3D, mistura dos ajustes do corpo, roupa, cabelo e proje
 assets/corpo/       corpo base e ajustes já compactados (gerados pelo script abaixo)
 ferramentas/        gerar_corpo.py: gera assets/corpo a partir dos dados do MakeHuman
 js/app.js           navegação e ligação entre as telas
+js/config.js        endereço e chave publicável do Supabase (vazio = modo demonstração)
+js/nuvem.js         login, banco e arquivos: Supabase ou demonstração no navegador
+js/pedido.js        aba Tatuadores e envio do pedido pelo cliente
+js/tatuador.js      área restrita do tatuador (pedidos, portfólio e perfil)
+js/imagens.js       reduz as fotos antes de enviar
+js/util.js          proteção do texto exibido e links de contato
+tatuador.html       página da área restrita
+supabase/           esquema do banco (esquema.sql) e passo a passo para ligar a nuvem
+vendor/supabase/    biblioteca supabase-js (licença MIT)
 vendor/three/       biblioteca Three.js (licença MIT), incluída para funcionar sem internet
 vendor/pdfjs/       biblioteca pdf.js (licença Apache 2.0), para ler o PDF no aparelho
 exemplos/           resumo-shudi-exemplo.pdf, para testar o envio do resumo
@@ -109,12 +125,13 @@ A IA das fotos (modelo MobileCLIP, da Apple, pela biblioteca Transformers.js) s�
 - Poses prontas, cabelos e roupas em malha própria, mais regiões e tatuagens nos dois lados do corpo.
 - Catálogo de referências licenciadas (portfólio de tatuadores que autorizaram, flashes liberados).
 - Consultora e conversa livre com IA real (num servidor próprio, com a chave guardada lá), leitura de fotos com um modelo ajustado com tatuagens rotuladas, busca de referências e briefing em PDF.
-- Área do tatuador (fase 2) e app de celular, realidade aumentada e escaneamento do corpo (fase 3).
+- Área do tatuador: e-mail próprio para recuperar senha, aviso de pedido novo por e-mail, política de privacidade e tela de aprovação para você. App de celular, realidade aumentada e escaneamento do corpo (fase 3).
 
 ## Créditos e direitos
 
 - As artes, a interface, as roupas e o cabelo pintados no corpo são originais e feitos para este protótipo; nenhum modelo, arte, ícone ou interface de jogo ou app existente foi copiado.
 - O corpo humano base e os ajustes de forma vêm do [MakeHuman](http://www.makehumancommunity.org) / [MPFB2](https://github.com/makehumancommunity/mpfb2), cujos dados são de domínio público (licença CC0 1.0). Agradecemos à comunidade MakeHuman.
 - [Three.js](https://threejs.org) é distribuído sob a licença MIT (veja `vendor/three/LICENSE`).
+- [supabase-js](https://github.com/supabase/supabase-js) é distribuído sob a licença MIT (veja `vendor/supabase/LICENSE`).
 - [pdf.js](https://mozilla.github.io/pdf.js/), da Mozilla, é distribuído sob a licença Apache 2.0 (veja `vendor/pdfjs/LICENSE`).
 - [Transformers.js](https://github.com/huggingface/transformers.js) (licença Apache 2.0) é carregado do jsDelivr, numa versão fixa, só quando a pessoa pede a IA das fotos. O modelo MobileCLIP é da Apple, na conversão publicada pelo autor do Transformers.js no Hugging Face, e é baixado direto de lá; ele não faz parte deste repositório.

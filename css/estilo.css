@@ -201,3 +201,80 @@ dd { margin: 0; }
   .faixa-acoes { width: 100%; flex-wrap: nowrap; }
   .faixa-acoes .botao { flex: 1; display: inline-flex; align-items: center; justify-content: center; text-align: center; padding: 0.45rem 0.4rem; font-size: 0.82rem; }
 }
+
+/* área do tatuador e pedidos */
+textarea, select { font: inherit; color: inherit; }
+.formulario textarea, .formulario select, .aba-painel select, dialog select, dialog textarea, .filtro-estilo select { background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 10px; padding: 0.65rem; width: 100%; }
+dialog label { display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--texto-2); margin-top: 0.7rem; }
+dialog .cartao { max-height: 90vh; overflow-y: auto; }
+.cartao.largo { max-width: 980px; }
+.cartao.estreito { max-width: 460px; }
+.cartao.centro { display: grid; justify-items: center; gap: 0.6rem; }
+.titulo-menor { font-size: clamp(1.4rem, 3vw, 2rem); }
+.topo-direita { display: flex; gap: 0.6rem; align-items: center; }
+.marca { text-decoration: none; color: inherit; }
+.botao.pequeno { padding: 0.4rem 0.8rem; font-size: 0.9rem; }
+.faixa-modo { max-width: 980px; margin: 0 auto 1rem; padding: 0.6rem 0.9rem; border: 1px dashed var(--destaque); border-radius: 12px; color: var(--texto-2); font-size: 0.88rem; }
+.faixa-aviso, .faixa-ok { padding: 0.6rem 0.9rem; border-radius: 12px; font-size: 0.9rem; margin: 0.6rem 0; }
+.faixa-aviso { background: rgba(255, 180, 60, 0.1); border: 1px solid rgba(255, 180, 60, 0.4); }
+.faixa-ok { background: rgba(80, 200, 140, 0.1); border: 1px solid rgba(80, 200, 140, 0.4); }
+.aviso { min-height: 1.2em; font-size: 0.9rem; margin: 0.5rem 0 0; }
+.aviso.erro { color: #ff8f8f; }
+.aviso.ok { color: #7fe0a8; }
+.area-tatuador .seletor { margin: 1rem 0; }
+.abas-painel { grid-template-columns: repeat(3, 1fr); }
+.seletor button:disabled { opacity: 0.4; cursor: not-allowed; }
+.contagem { display: inline-block; min-width: 1.3em; padding: 0 0.35em; border-radius: 99px; background: #fff; color: var(--destaque); font-size: 0.75rem; }
+.aba-painel { display: none; }
+.aba-painel.ativa { display: block; }
+.filtros { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-bottom: 0.8rem; }
+.filtros button { border: 1px solid var(--linha); background: var(--fundo-2); border-radius: 99px; padding: 0.35rem 0.8rem; cursor: pointer; color: var(--texto-2); font-size: 0.85rem; }
+.filtros button.atual { color: var(--texto); border-color: var(--destaque-2); }
+.lista-pedidos { display: grid; gap: 0.5rem; }
+.item-pedido { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.7rem; text-align: left; background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 12px; padding: 0.8rem 0.9rem; cursor: pointer; }
+.item-pedido:hover { border-color: var(--destaque-2); }
+.item-pedido.novo { border-left: 4px solid var(--destaque); }
+.item-pedido .chip { grid-row: span 3; align-self: start; }
+.item-pedido .resumo, .item-pedido .rodape-item { color: var(--texto-2); font-size: 0.88rem; }
+.combina { color: #7fe0a8; font-style: normal; }
+.chip { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 99px; background: var(--linha); white-space: nowrap; }
+.status-novo { background: var(--destaque); color: #fff; }
+.status-em_analise { background: #6b5bd6; color: #fff; }
+.status-orcamento { background: #b88a1e; color: #fff; }
+.status-agendado { background: #2f9467; color: #fff; }
+.status-recusado, .status-concluido { background: var(--linha); color: var(--texto-2); }
+.vazio { color: var(--texto-2); padding: 1rem; text-align: center; border: 1px dashed var(--linha); border-radius: 12px; }
+.contato-cliente { font-size: 1.05rem; margin: 0 0 0.6rem; word-break: break-all; }
+.acoes a.botao { text-decoration: none; color: inherit; display: inline-block; }
+.imagem-pedido { margin: 0.8rem 0; }
+.imagem-pedido img { width: 100%; max-height: 320px; object-fit: contain; background: #2a2433; border-radius: 12px; }
+.imagem-pedido figcaption { font-size: 0.8rem; color: var(--texto-2); }
+.dados-pedido dd { white-space: pre-wrap; }
+.link.perigo { color: #ff8f8f; }
+.envio-arte { padding: 0.9rem; border: 1px dashed var(--linha); border-radius: 12px; margin-bottom: 0.6rem; }
+.escolher-fotos { text-align: center; cursor: pointer; display: block; }
+.linha-campos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.grade-artes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.6rem; margin-top: 0.8rem; }
+.arte { margin: 0; background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 12px; overflow: hidden; }
+.arte img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: #fff; }
+.arte figcaption { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; font-size: 0.82rem; }
+.arte figcaption .link { padding: 0.3rem 0; }
+.estilos-perfil { border: 1px solid var(--linha); border-radius: 12px; padding: 0.6rem 0.8rem; }
+.estilos-perfil legend { color: var(--texto-2); font-size: 0.9rem; padding: 0 0.3rem; }
+#perfil-estilos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.3rem; }
+.lista-tatuadores { display: grid; gap: 0.9rem; margin-top: 1rem; }
+.tatuador { background: var(--fundo-2); border: 1px solid var(--linha); border-radius: 14px; padding: 0.9rem 1rem; }
+.tatuador header { display: flex; justify-content: space-between; gap: 0.8rem; align-items: flex-start; flex-wrap: wrap; }
+.tatuador h3 { text-transform: none; letter-spacing: 0; font-size: 1.1rem; color: var(--texto); margin: 0 0 0.2rem; }
+.tatuador .bio { margin: 0.5rem 0; color: var(--texto-2); font-size: 0.92rem; }
+.mini-portfolio { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.3rem 0; }
+.mini-portfolio img { width: 92px; height: 92px; object-fit: cover; border-radius: 10px; background: #fff; flex: none; }
+.filtro-estilo { display: grid; gap: 0.3rem; max-width: 280px; font-size: 0.9rem; color: var(--texto-2); margin-top: 0.6rem; }
+.resumo-pedido { font-size: 0.9rem; margin: 0.4rem 0 0.2rem; }
+.rodape-inicio { margin-top: 1.5rem; font-size: 0.9rem; }
+.rodape-inicio a, .cartao .nota a { color: var(--texto-2); }
+@media (max-width: 640px) {
+  .linha-campos { grid-template-columns: 1fr; }
+  .abas-painel button { font-size: 0.85rem; padding: 0.5rem 0.2rem; }
+  .tatuador header .botao { width: 100%; }
+}

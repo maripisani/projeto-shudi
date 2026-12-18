@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Área do tatuador · Descubra sua tattoo</title>
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="css/estilo.css" />
+  </head>
+  <body class="area-tatuador">
+    <header class="topo">
+      <a class="marca" href="index.html" aria-label="Voltar ao site">
+        <span class="marca-ponto"></span> Descubra sua tattoo
+        <small>área do tatuador</small>
+      </a>
+      <div class="topo-direita">
+        <span class="selo-demo" id="selo-modo" hidden>Demonstração</span>
+        <button class="botao pequeno" id="sair" hidden>Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <p class="faixa-modo" id="faixa-modo" hidden>
+        Modo demonstração: o site ainda não está ligado à nuvem, então qualquer e-mail e senha entram e tudo fica só neste navegador.
+      </p>
+
+      <!-- CARREGANDO -->
+      <section id="t-carregando" class="tela ativa">
+        <div class="cartao centro"><div class="giro-carga"></div><p class="nota">Abrindo a área do tatuador…</p></div>
+      </section>
+
+      <!-- ENTRAR / CRIAR CONTA -->
+      <section id="t-entrar" class="tela">
+        <div class="cartao estreito">
+          <p class="selo">Área restrita</p>
+          <h1 class="titulo-menor">Para tatuadores</h1>
+          <p class="nota">Suba seu portfólio e receba pedidos com o briefing que o cliente montou no site.</p>
+          <div class="seletor" role="tablist">
+            <button role="tab" data-modo="entrar" class="atual">Entrar</button>
+            <button role="tab" data-modo="criar">Criar conta</button>
+          </div>
+          <form id="f-entrar" class="formulario">
+            <label>E-mail <input type="email" name="email" required autocomplete="email" /></label>
+            <label>Senha <input type="password" name="senha" required autocomplete="current-password" /></label>
+            <button class="botao primario grande" type="submit">Entrar</button>
+            <button class="link" type="button" id="esqueci">Esqueci minha senha</button>
+          </form>
+          <form id="f-criar" class="formulario" hidden>
+            <label>Nome artístico ou do estúdio <input name="nome" required minlength="2" maxlength="80" autocomplete="organization" /></label>
+            <label>E-mail <input type="email" name="email" required autocomplete="email" /></label>
+            <label>Senha (mínimo 8 caracteres) <input type="password" name="senha" required minlength="8" autocomplete="new-password" /></label>
+            <label class="check"><input type="checkbox" name="termos" required /> Li e concordo em usar os dados dos clientes só para responder aos pedidos que eles me enviarem.</label>
+            <button class="botao primario grande" type="submit">Criar conta</button>
+            <p class="nota">Depois de criar a conta, confirme o e-mail pelo link que chega na sua caixa. Seu perfil só aparece para os clientes depois de aprovado.</p>
+          </form>
+          <p class="aviso" id="aviso-entrar" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- NOVA SENHA -->
+      <section id="t-nova-senha" class="tela">
+        <div class="cartao estreito">
+          <h1 class="titulo-menor">Crie uma senha nova</h1>
+          <form id="f-nova-senha" class="formulario">
+            <label>Nova senha (mínimo 8 caracteres) <input type="password" name="senha" required minlength="8" autocomplete="new-password" /></label>
+            <button class="botao primario grande" type="submit">Salvar senha</button>
+          </form>
+          <p class="aviso" id="aviso-senha" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- PAINEL -->
+      <section id="t-painel" class="tela">
+        <div class="cartao largo">
+          <div class="painel-topo">
+            <div>
+              <p class="selo" id="ola"></p>
+              <h1 class="titulo-menor" id="nome-estudio">Seu painel</h1>
+            </div>
+          </div>
+          <p class="faixa-aviso" id="faixa-aprovacao" hidden></p>
+
+          <div class="seletor abas-painel" role="tablist">
+            <button role="tab" data-aba="a-pedidos" class="atual">Pedidos <span class="contagem" id="contagem-novos" hidden></span></button>
+            <button role="tab" data-aba="a-portfolio">Portfólio</button>
+            <button role="tab" data-aba="a-perfil">Perfil</button>
+          </div>
+
+          <!-- pedidos -->
+          <div class="aba-painel ativa" id="a-pedidos">
+            <div class="filtros" id="filtros-status"></div>
+            <div class="lista-pedidos" id="lista-pedidos"></div>
+          </div>
+
+          <!-- portfólio -->
+          <div class="aba-painel" id="a-portfolio">
+            <form id="f-arte" class="formulario envio-arte">
+              <label class="botao escolher-fotos">
+                <input type="file" name="fotos" accept="image/jpeg,image/png,image/webp" multiple required hidden />
+                <span id="rotulo-fotos">Escolher fotos das suas artes</span>
+              </label>
+              <div class="linha-campos">
+                <label>Título (opcional) <input name="titulo" maxlength="80" /></label>
+                <label>Estilo <select name="estilo" id="arte-estilo"></select></label>
+                <label>Região do corpo <select name="regiao" id="arte-regiao"></select></label>
+              </div>
+              <button class="botao primario" type="submit">Subir para o portfólio</button>
+              <p class="nota">Suba só artes suas, com a autorização de quem foi tatuado quando aparecer o corpo da pessoa. As fotos são reduzidas antes do envio.</p>
+            </form>
+            <p class="aviso" id="aviso-arte" role="status" aria-live="polite"></p>
+            <div class="grade-artes" id="grade-artes"></div>
+          </div>
+
+          <!-- perfil -->
+          <div class="aba-painel" id="a-perfil">
+            <form id="f-perfil" class="formulario">
+              <label>Nome artístico ou do estúdio <input name="nome_artistico" required minlength="2" maxlength="80" /></label>
+              <label>Cidade <input name="cidade" maxlength="80" /></label>
+              <label>Instagram (só o usuário, sem @) <input name="instagram" maxlength="30" pattern="[A-Za-z0-9._]{1,30}" /></label>
+              <label>Sobre você <textarea name="bio" maxlength="600" rows="4"></textarea></label>
+              <fieldset class="estilos-perfil">
+                <legend>Estilos que você faz</legend>
+                <div id="perfil-estilos"></div>
+              </fieldset>
+              <label class="check"><input type="checkbox" name="visivel" checked /> Mostrar meu perfil para os clientes</label>
+              <button class="botao primario" type="submit" id="salvar-perfil">Salvar perfil</button>
+            </form>
+            <p class="aviso" id="aviso-perfil" role="status" aria-live="polite"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- DETALHE DO PEDIDO -->
+    <dialog id="d-pedido">
+      <form method="dialog" class="cartao">
+        <div id="pedido-detalhe"></div>
+        <label>Situação <select id="pedido-status"></select></label>
+        <label>Anotações (só você vê) <textarea id="pedido-notas" maxlength="1500" rows="3"></textarea></label>
+        <p class="aviso" id="aviso-pedido" role="status" aria-live="polite"></p>
+        <div class="acoes">
+          <button class="botao primario" type="button" id="salvar-pedido">Salvar</button>
+          <button class="botao">Fechar</button>
+          <button class="link perigo" type="button" id="apagar-pedido">Apagar pedido</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="js/tatuador.js"></script>
+  </body>
+</html>
